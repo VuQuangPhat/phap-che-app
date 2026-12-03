@@ -4813,6 +4813,27 @@ function rCp(r,all){
   const hT=x=>{if(!x.han)return"";const n=dDiff(t0,x.han);return fmt(x.han)+(!act(x)?"":n<0?' <span class="wn1">quá hạn '+(-n)+" ngày</span>":n<=(+x.nt||30)?' <span class="dkp">còn '+n+" ngày</span>":"")};
   const tbl=rows.length?`<table class="m"><thead><tr><th>Doanh nghiệp</th><th>Nghĩa vụ</th><th>Nhóm</th><th>Chu kỳ</th><th>Hạn tiếp theo</th><th>Gần nhất</th><th>Tình trạng</th><th></th></tr></thead><tbody>${rows.map(x=>`<tr data-id="${x.id}"${act(x)?"":' style="opacity:.6"'}><td>${chip(x.co)}</td><td class="t">${esc(x.ten)}${x.cq?`<small>${esc(x.cq)}</small>`:""}${x.cb?`<small class="s">${esc(x.cb)}</small>`:""}</td><td>${esc(x.loai||"")}</td><td>${esc(x.ky||"")}</td><td>${hT(x)}</td><td>${x.lan?fmt(x.lan):""}</td><td>${esc(x.st||"")}</td><td>${act(x)&&x.han?`<button data-cpdone="${x.id}" title="Ghi nhận đã thực hiện, tự chuyển sang hạn kỳ sau">Đã thực hiện</button>`:""}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:8px 0">Chưa có nghĩa vụ nào. Bấm "Thêm nghĩa vụ tuân thủ" để nhập giấy phép, báo cáo định kỳ, hạn gia hạn.</div>`;
   $("plist").innerHTML=gp+tbl}
+/* ===== Sắp xếp theo cột cho mọi bảng trong khung danh sách (#plist): bấm tiêu đề tăng, giảm, mặc định; nhớ theo tab trong phiên ===== */
+const gsState={};
+const gsVal=t=>{t=String(t||"").replace(/\s+/g," ").trim();if(!t)return null;const d=t.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(d)return{n:+d[3]*1e4+ +d[2]*100+ +d[1]};
+  if(/^-?[\d.,]+$/.test(t)){const n=+t.replace(/\./g,"").replace(",",".");if(!isNaN(n))return{n}}return{s:t.toLowerCase()}};
+function gsApply(){const root=$("plist");if(!root)return;root.querySelectorAll("table.m").forEach((tb,ti)=>{
+  if(tb.querySelector("th[data-cts]")||tb.querySelector(".hqpr")||tb.dataset.gs)return;tb.dataset.gs="1";
+  const body=tb.tBodies[0];if(!body||body.rows.length<2)return;[...body.rows].forEach((r,i)=>r.dataset.go=i);
+  const key=sec+"|"+ti,st0=gsState[key];
+  [...tb.tHead.rows[0].cells].forEach((th,ci)=>{const t=th.textContent.trim();if(!t||/^STT$/i.test(t))return;th.classList.add("srt");th.dataset.gsc=ci;th.dataset.gsk=key;th.title="Bấm để sắp xếp tăng, giảm, rồi về mặc định";
+    if(st0&&st0.c===ci)th.textContent=t+(st0.d>0?" ▲":" ▼")});
+  if(st0)gsSort(tb,st0.c,st0.d)})}
+function gsSort(tb,c,d){const body=tb.tBodies[0],rows=[...body.rows];
+  rows.sort((a,b)=>{if(!d)return a.dataset.go-b.dataset.go;const x=gsVal(a.cells[c]&&a.cells[c].textContent),y=gsVal(b.cells[c]&&b.cells[c].textContent);
+    if(!x&&!y)return 0;if(!x)return 1;if(!y)return -1;
+    if(x.n!==undefined&&y.n!==undefined)return(x.n-y.n)*d;
+    return String(x.s!==undefined?x.s:x.n).localeCompare(String(y.s!==undefined?y.s:y.n),"vi",{numeric:true})*d});
+  rows.forEach(r=>body.appendChild(r));let n=0;rows.forEach(r=>{const f=r.cells[0];if(f&&f.classList.contains("num")&&/^\d+$/.test(f.textContent.trim()))f.textContent=++n})}
+document.addEventListener("click",e=>{const th=e.target.closest("th[data-gsc]");if(!th)return;e.preventDefault();e.stopPropagation();
+  const key=th.dataset.gsk,c=+th.dataset.gsc,o=gsState[key];
+  gsState[key]=!o||o.c!==c?{c,d:1}:o.d===1?{c,d:-1}:null;renderProf()},true);
+try{new MutationObserver(()=>gsApply()).observe($("plist"),{childList:true})}catch(e){}
 const ctSort={k:"",d:1};
 const CT_RR={"Cao":3,"Trung bình":2,"Thấp":1};
 const ctVal=(h,k)=>k==="gt"?(h.gt===""||h.gt==null?null:+h.gt):k==="rr"?(CT_RR[h.rr]||null):(String(h[k]==null?"":h[k]).trim()||null);

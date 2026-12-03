@@ -2323,9 +2323,11 @@ const SEC={
     key:o=>[o.co,o.ten,o.party].map(norm).join("|"),
     f:[{k:"co",l:"Doanh nghiệp",list:"p_codes"},
        {k:"ten",l:"Tên / số hợp đồng",full:1},
-       {k:"party",l:"Đối tác"},
+       {k:"party",l:"Đối tác (gõ vài chữ để chọn lại đối tác đã nhập)",list:"p_party"},
+       {k:"cha_id",l:"Phụ lục của hợp đồng nào (để trống nếu là hợp đồng chính)",t:"ctp",full:1},
        {k:"loai",l:"Loại hợp đồng",t:"sel",o:CTL},
        {k:"proj",l:"Dự án (nếu có)",t:"prj"},
+       {k:"gd",l:"Giai đoạn của dự án (0 = chung cả dự án; 1, 2…; hoặc 2-4). Phụ lục để trống thì lấy theo hợp đồng chính",list:"p_gd"},
        {k:"tm",l:"Dựa trên hợp đồng mẫu (tab HĐ mẫu)",t:"mau"},
        {k:"lech",l:"Mức lệch so với mẫu",t:"sel",o:["","Giữ nguyên mẫu","Sửa nhỏ","Sửa lớn","Không dùng mẫu"]},
        {k:"gt",l:"Giá trị hợp đồng (đồng)",t:"int"},
@@ -2511,7 +2513,7 @@ vp.innerHTML=`<nav class="tabs" id="psub">${VISTAB.map(k=>k==="|"?'<span class="
 <div class="wrap" id="plist"></div>`;
 $("vdash").after(vp);
 const dls=document.createElement("div");
-dls.innerHTML=`<datalist id="p_codes"></datalist><datalist id="p_mt"></datalist><datalist id="p_names"></datalist><datalist id="p_roles">${ROLES.map(r=>`<option value="${esc(r)}">`).join("")}</datalist>`;
+dls.innerHTML=`<datalist id="p_codes"></datalist><datalist id="p_mt"></datalist><datalist id="p_names"></datalist><datalist id="p_party"></datalist><datalist id="p_gd">${["0","1","2","3","4","5","2-4"].map(x=>`<option value="${x}">`).join("")}</datalist><datalist id="p_roles">${ROLES.map(r=>`<option value="${esc(r)}">`).join("")}</datalist>`;
 document.body.appendChild(dls);
 const dlg=document.createElement("dialog");
 dlg.id="hsdlg";
@@ -2566,6 +2568,7 @@ function refreshLists(){
   $("p_codes").innerHTML=codes.map(c=>`<option value="${esc(c)}">`).join("");
   $("p_mt").innerHTML=d.mt.map(m=>`<option value="${esc(mtTitle(m))}">`).join("");
   $("p_names").innerHTML=d.ppl.map(x=>`<option value="${esc(x.name)}">`).join("");
+  $("p_party").innerHTML=[...partyGroups().values()].map(o=>o.canon).sort((a,b)=>a.localeCompare(b,"vi")).map(v=>`<option value="${esc(v)}">`).join("");
   opts($("pfc"),codes,"Mọi pháp nhân");
 }
 const activeP=(x,t0)=>(!x.from||x.from<=t0)&&(!x.to||x.to>=t0);
@@ -4834,6 +4837,22 @@ document.addEventListener("click",e=>{const th=e.target.closest("th[data-gsc]");
   const key=th.dataset.gsk,c=+th.dataset.gsc,o=gsState[key];
   gsState[key]=!o||o.c!==c?{c,d:1}:o.d===1?{c,d:-1}:null;renderProf()},true);
 try{new MutationObserver(()=>gsApply()).observe($("plist"),{childList:true})}catch(e){}
+const partyKey=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase().replace(/[^a-z0-9 ]+/g," ").replace(/\b(nha thau|nha cung cap|doi tac|cong ty|cty|tnhh|co phan|cp|mtv|ong|ba)\b/g," ").replace(/\s+/g," ").trim();
+function partyGroups(){const m=new Map();((PD().ct)||[]).forEach(h=>{const v=String(h.party||"").trim();if(!v)return;const k=partyKey(v)||v.toLowerCase(),o=m.get(k)||{c:{}};o.c[v]=(o.c[v]||0)+1;m.set(k,o)});
+  m.forEach(o=>{o.canon=Object.entries(o.c).sort((a,b)=>b[1]-a[1]||a[0].length-b[0].length)[0][0]});return m}
+const ctCanon=v=>{v=String(v||"").trim();const g=partyGroups().get(partyKey(v)||v.toLowerCase());return g?g.canon:v};
+const ctLab=h=>[h.ten,h.party,h.ngay?fmt(h.ngay):"",h.gt!==""&&h.gt!=null?money(h.gt):""].map(x=>String(x==null?"":x).trim()).filter(Boolean).join(" · ");
+const ctPg=(h,all)=>{const P=h.cha_id?all.find(x=>String(x.id)===String(h.cha_id)):null,proj=h.proj||(P&&P.proj)||"",gd=(h.gd!==""&&h.gd!=null)?h.gd:(P&&P.gd!==""&&P.gd!=null?P.gd:"");
+  return{proj,gd,txt:[proj,gd===""?"":(String(gd)==="0"?"chung dự án":"GĐ"+gd)].filter(Boolean).join(" · ")}};
+const ctKids=(id,all)=>all.filter(h=>h.cha_id&&String(h.cha_id)===String(id));
+function ctKt(){const A=(PD().ct||[]),ids=new Set(A.map(h=>String(h.id))),R=[];
+  A.forEach(h=>{if(h.cha_id){if(String(h.cha_id)===String(h.id))R.push({bang:"ct",id:h.id,noi_dung:"Hợp đồng tự trỏ về chính nó ở ô Phụ lục của: "+ctLab(h)});
+      else if(!ids.has(String(h.cha_id)))R.push({bang:"ct",id:h.id,noi_dung:"Phụ lục trỏ tới hợp đồng chính không còn tồn tại (cha_id="+h.cha_id+"): "+ctLab(h)});
+      else if(A.find(x=>String(x.id)===String(h.cha_id)).cha_id)R.push({bang:"ct",id:h.id,noi_dung:"Hợp đồng chính cũng là một phụ lục (chỉ nối 1 cấp): "+ctLab(h)})}
+    else if(/phụ lục|\bPLHĐ|\bPL\s?\d/i.test(h.ten||""))R.push({bang:"ct",id:h.id,muc_do:"nhắc",noi_dung:"Tên có vẻ là phụ lục nhưng chưa chọn hợp đồng chính: "+ctLab(h)})});
+  partyGroups().forEach(o=>{const n=Object.keys(o.c);if(n.length>1)R.push({bang:"ct",muc_do:"nhắc",noi_dung:"Cùng một đối tác nhưng ghi nhiều tên: "+n.map(x=>"“"+x+"” ("+o.c[x]+")").join(", ")+". Nên thống nhất thành “"+o.canon+"” (mở từng hợp đồng, lưu lại là app tự đổi)."})});
+  A.forEach(h=>{const g=ctPg(h,A);if(!g.proj||g.gd!=="")return;const pj=(PD().prj||[]).find(x=>norm(x.name)===norm(g.proj));
+    if(pj&&+pj.gd>1)R.push({bang:"ct",id:h.id,muc_do:"nhắc",noi_dung:"Hợp đồng thuộc dự án "+g.proj+" (nhiều giai đoạn) nhưng chưa ghi giai đoạn: "+ctLab(h)})});return R}
 const ctSort={k:"",d:1};
 const CT_RR={"Cao":3,"Trung bình":2,"Thấp":1};
 const ctVal=(h,k)=>k==="gt"?(h.gt===""||h.gt==null?null:+h.gt):k==="rr"?(CT_RR[h.rr]||null):(String(h[k]==null?"":h[k]).trim()||null);
@@ -4854,8 +4873,11 @@ function rCt(r,all){
   const hard=gaps.filter(g=>g.h);
   const gp=`<div class="panel full${hard.length?" warnp":""}" style="margin:0 0 12px"><h3>${hard.length?"⚠ ":""}Rà soát hợp đồng và công việc (${gaps.length})</h3>${gaps.length?gaps.map(g=>`<div class="act${g.h?" wnrow":""}" style="cursor:pointer" data-wgo="ct" data-wc="${esc(g.c)}" data-wt="${esc(g.t)}"><span class="d">${chip(g.c)}</span><span>${esc(g.t)}</span></div>`).join(""):'<small style="color:var(--mute)">Chưa phát hiện thiếu sót.</small>'}<div style="margin-top:8px"><button data-ctsync class="primary">Đồng bộ công việc từ hợp đồng</button> <button data-ctfromtask>Tạo hồ sơ hợp đồng từ việc Review HĐ</button> <small style="color:var(--mute)">Mỗi hợp đồng tạo (hoặc cập nhật) một công việc "Review HĐ ..." ở tab Công việc; hợp đồng đã trả ý kiến tự tính 1 HĐ đã kiểm tra trong báo cáo.</small></div></div>`;
   const sumRows=cos.map(c=>{const m=all.filter(h=>same(h.co,c));return `<tr><td>${chip(c)}</td><td class="num">${m.length}</td><td class="num">${m.filter(h=>!done(h)).length}</td><td class="num">${m.filter(done).length}</td><td class="num">${m.filter(h=>h.rr==="Cao").length?'<span class="wn1">'+m.filter(h=>h.rr==="Cao").length+"</span>":"0"}</td><td class="num">${m.filter(exp).length?'<span class="wn1">'+m.filter(exp).length+"</span>":"0"}</td><td class="num">${money(m.reduce((s,h)=>s+(+h.gt||0),0))}</td></tr>`}).join("");
-  const tbl=r.length?`<table class="m"><thead><tr><th>STT</th>${ctTh("co","Doanh nghiệp")}${ctTh("ten","Hợp đồng")}${ctTh("loai","Loại")}${ctTh("gt","Giá trị (đồng)")}${ctTh("ngay","Ngày nhận / hạn review")}${ctTh("st","Tình trạng")}${ctTh("rr","Rủi ro")}${ctTh("hh","Hết hạn")}</tr></thead><tbody>${ctSorted(r,done).map((h,i)=>`<tr data-id="${h.id}"><td class="num">${i+1}</td><td>${chip(h.co)}</td><td class="t">${esc(h.ten)}${h.party?`<small>${esc(h.party)}${h.proj?" | "+esc(h.proj):""}${(()=>{const I=ctInfo(h);return I.isRel?` <span class="wn1" title="${esc(I.rel.join("; ")||"Đánh dấu thủ công")}">Bên liên quan</span>`+(/HĐQT|ĐHĐCĐ/.test(h.tq||"")&&!/^Đang/.test(h.tq||"")?` <span style="color:var(--ok)">${esc(h.tq.replace("Đã có nghị quyết / quyết định ","đã có NQ ").replace("Đã có nghị quyết ","đã có NQ "))}</span>`:""):""})()}</small>`:""}${h.note?`<small class="s">${esc(String(h.note).slice(0,120))}</small>`:""}</td><td>${esc(h.loai||"")}</td><td class="num">${h.gt!==""&&h.gt!=null?money(h.gt):""}</td><td>${h.ngay?fmt(h.ngay):""}${h.hen?` <small class="s">hạn ${fmt(h.hen)}</small>`:""}${h.kq?`<small class="s">trả ${fmt(h.kq)}</small>`:""}</td><td>${stT(h)}</td><td>${rrT(h)}</td><td>${hhT(h)}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:8px 0">Chưa có hợp đồng nào. Bấm "Thêm hợp đồng" hoặc "Nhập CSV".</div>`;
+  const tbl=r.length?`<table class="m"><thead><tr><th>STT</th>${ctTh("co","Doanh nghiệp")}${ctTh("ten","Hợp đồng")}${ctTh("loai","Loại")}${ctTh("gt","Giá trị (đồng)")}${ctTh("ngay","Ngày nhận / hạn review")}${ctTh("st","Tình trạng")}${ctTh("rr","Rủi ro")}${ctTh("hh","Hết hạn")}</tr></thead><tbody>${ctSorted(r,done).map((h,i)=>`<tr data-id="${h.id}"><td class="num">${i+1}</td><td>${chip(h.co)}</td><td class="t">${esc(h.ten)}${(()=>{const P=h.cha_id?all.find(x=>String(x.id)===String(h.cha_id)):null,K=ctKids(h.id,all);
+      if(P)return `<small class="s">↳ Phụ lục của: ${esc(ctLab(P))}</small>`;
+      if(K.length){const tot=(+h.gt||0)+K.reduce((s,k)=>s+(+k.gt||0),0);return `<small class="s"><span class="dkp">${K.length} phụ lục</span> giá trị sau điều chỉnh ${money(tot)} đồng</small>`}return ""})()}${h.party?`<small>${esc(h.party)}${ctPg(h,all).txt?" | "+esc(ctPg(h,all).txt):""}${(()=>{const I=ctInfo(h);return I.isRel?` <span class="wn1" title="${esc(I.rel.join("; ")||"Đánh dấu thủ công")}">Bên liên quan</span>`+(/HĐQT|ĐHĐCĐ/.test(h.tq||"")&&!/^Đang/.test(h.tq||"")?` <span style="color:var(--ok)">${esc(h.tq.replace("Đã có nghị quyết / quyết định ","đã có NQ ").replace("Đã có nghị quyết ","đã có NQ "))}</span>`:""):""})()}</small>`:""}${h.note?`<small class="s">${esc(String(h.note).slice(0,120))}</small>`:""}</td><td>${esc(h.loai||"")}</td><td class="num">${h.gt!==""&&h.gt!=null?money(h.gt):""}</td><td>${h.ngay?fmt(h.ngay):""}${h.hen?` <small class="s">hạn ${fmt(h.hen)}</small>`:""}${h.kq?`<small class="s">trả ${fmt(h.kq)}</small>`:""}</td><td>${stT(h)}</td><td>${rrT(h)}</td><td>${hhT(h)}</td></tr>`).join("")}</tbody></table>`:`<div class="empty" style="margin:8px 0">Chưa có hợp đồng nào. Bấm "Thêm hợp đồng" hoặc "Nhập CSV".</div>`;
   $("plist").innerHTML=gp+`<h3 class="hsh">Tổng hợp theo doanh nghiệp</h3><table class="m"><thead><tr><th>Doanh nghiệp</th><th>Tổng HĐ</th><th>Chờ / đang review</th><th>Đã trả ý kiến</th><th>Rủi ro cao</th><th>Sắp hết hạn</th><th>Tổng giá trị (đồng)</th></tr></thead><tbody>${sumRows}</tbody></table><h3 class="hsh">Danh sách hợp đồng</h3>${tbl}`;
+  try{ktRefresh()}catch(e){}
 }
 const meName=()=>PD().me||"Vũ Quang Phát";
 function rMe(){
@@ -4980,10 +5002,11 @@ const docCell=(tab,r)=>{const D=docsOf(tab,r);
   return `<details class="docl"><summary>${n} file</summary><div class="docp">${D.map(h=>`<div class="docr"><span>${esc(docLbl(h))}</span>${String(h.link||"").trim()?lkC(h.link):'<span class="nodoc">chưa có file</span>'}</div>`).join("")}</div></details>`};
 const docMiss=(tab,r)=>{const D=docsOf(tab,r);if(!D.length)return(r.link||r.lk||/không áp dụng|miễn/i.test(String(r.st||"")))?"":"chưa có tài liệu";const k=D.filter(h=>!String(h.link||"").trim());return k.length?k.length+" tài liệu chưa có file: "+k.map(docLbl).join("; "):""};
 const ktOpen=r=>!/^(đã (sửa|xử lý|khắc phục)|xong|đóng|ok|bỏ qua)/i.test(String(r.trang_thai||r.st||"").trim());
-function ktRefresh(){const b=document.getElementById("ktbtn");if(!b)return;const R=window.KT_ROWS||[];
+const ctKtSafe=()=>{try{return ctKt()}catch(e){return[]}};
+function ktRefresh(){const b=document.getElementById("ktbtn");if(!b)return;const R=(window.KT_ROWS||[]).concat(ctKtSafe());
   if(!R.length&&!window.KT_SEEN){b.hidden=true;return}
   const n=R.filter(ktOpen).length;b.hidden=false;b.className="ktb"+(n?"":" ok");b.textContent=n?"⚠ "+n+" lỗi dữ liệu":"✓ Không có lỗi dữ liệu"}
-function ktShow(){const R=(window.KT_ROWS||[]).filter(ktOpen),T=["noi_dung","mo_ta","loi","thong_bao","message","van_de"],H=["muc","bang","tab","loai","muc_do","id_dong","id","proj"];
+function ktShow(){const R=(window.KT_ROWS||[]).concat(ctKtSafe()).filter(ktOpen),T=["noi_dung","mo_ta","loi","thong_bao","message","van_de"],H=["muc","bang","tab","loai","muc_do","id_dong","id","proj"];
   const sk=new Set(["_sh","trang_thai","st"].concat(T,H));
   $("kttl").textContent="Kiểm tra dữ liệu: "+R.length+" lỗi";
   $("ktbody").innerHTML=R.length?R.map(r=>{const t=T.find(k=>r[k]);return `<div class="ktr">${H.filter(k=>r[k]!==undefined&&r[k]!=="").map(k=>`<span class="ktg">${esc(r[k])}</span>`).join("")}<b>${esc(t?r[t]:"(không có mô tả)")}</b>${Object.keys(r).filter(k=>!sk.has(k)&&r[k]!=="").map(k=>`<small>${esc(k)}: ${esc(r[k])}</small>`).join("")}</div>`}).join(""):'<small style="color:var(--mute)">Không có lỗi nào đang mở.</small>';
@@ -5073,6 +5096,8 @@ function openD(id,s,pre){
     else if(f.t==="area")inp=`<textarea ${a} rows="3">${esc(v)}</textarea>`;
     else if(f.t==="prj"){const L=projList();if(v&&!L.some(p=>norm(p)===norm(v)))L.push(v);
       inp=`<select ${a}><option value="">— Không thuộc dự án —</option>${L.map(o=>`<option${norm(o)===norm(v)?" selected":""}>${esc(o)}</option>`).join("")}</select>`}
+    else if(f.t==="ctp"){const A=PD().ct||[],L=A.filter(h=>h.id!==editId&&!h.cha_id).sort((p,q)=>ctLab(p).localeCompare(ctLab(q),"vi"));
+      inp=`<select ${a}><option value="">— Đây là hợp đồng chính —</option>${L.map(h=>`<option value="${esc(h.id)}"${String(h.id)===String(v)?" selected":""}>${esc(ctLab(h))}</option>`).join("")}${v&&!L.some(h=>String(h.id)===String(v))?`<option value="${esc(v)}" selected>(không tìm thấy hợp đồng chính: ${esc(v)})</option>`:""}</select>`}
     else if(f.t==="mau"){const L=PD().mau.filter(m=>m.st!=="Hết hiệu lực").map(mauLab);if(v&&!L.some(p=>norm(p)===norm(v)))L.push(v);
       inp=`<select ${a}><option value="">— Không dựa trên mẫu —</option>${L.map(o=>`<option${norm(o)===norm(v)?" selected":""}>${esc(o)}</option>`).join("")}</select>`}
     else if(f.t==="sel")inp=`<select ${a}>${f.o.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select>`;
@@ -5096,6 +5121,7 @@ $("hsok").onclick=()=>{
   for(const f of S.f){let v=$("h_"+f.k).value.trim();
     if(f.t==="int"||f.t==="dec"){const n=pnum(v,f.t==="dec");if(n===null){alert("Giá trị số không hợp lệ: "+f.l);return}v=n}
     o[f.k]=v}
+  if(dsec==="ct"&&o.party)o.party=ctCanon(o.party);
   const miss=S.req.find(k=>!o[k]);if(miss){$("h_"+miss).focus();return}
   if(o.from&&o.to&&o.to<o.from){alert("Hiệu lực đến không thể trước hiệu lực từ.");return}
   const arr=PD()[dsec];
