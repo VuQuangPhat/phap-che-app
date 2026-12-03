@@ -2323,9 +2323,10 @@ const SEC={
   ct:{lab:"Hợp đồng",one:"hợp đồng",req:["co","ten"],
     key:o=>[o.co,o.ten,o.party].map(norm).join("|"),
     f:[{k:"co",l:"Doanh nghiệp",list:"p_codes"},
-       {k:"ten",l:"Tên / số hợp đồng",full:1},
+       {k:"ten",l:"Tên hợp đồng",full:1},
+       {k:"so",l:"Số hợp đồng / phụ lục (VD 02/HĐTĐ/CCNNH2; để trống nếu chưa có số)"},
        {k:"party",l:"Đối tác (gõ vài chữ để chọn lại đối tác đã nhập)",list:"p_party"},
-       {k:"cha_id",l:"Phụ lục của hợp đồng nào (để trống nếu là hợp đồng chính)",t:"ctp",full:1},
+       {k:"cha_id",l:"Phụ lục của hợp đồng nào (chỉ hiện hợp đồng đã ký; để trống nếu là hợp đồng chính)",t:"ctp",full:1},
        {k:"loai",l:"Loại hợp đồng",t:"sel",o:CTL},
        {k:"proj",l:"Dự án (nếu có)",t:"prj"},
        {k:"gd",l:"Giai đoạn của dự án (0 = chung cả dự án; 1, 2…; hoặc 2-4). Phụ lục để trống thì lấy theo hợp đồng chính",list:"p_gd"},
@@ -2514,7 +2515,7 @@ vp.innerHTML=`<nav class="tabs" id="psub">${VISTAB.map(k=>k==="|"?'<span class="
 <div class="wrap" id="plist"></div>`;
 $("vdash").after(vp);
 const dls=document.createElement("div");
-dls.innerHTML=`<datalist id="p_codes"></datalist><datalist id="p_mt"></datalist><datalist id="p_names"></datalist><datalist id="p_party"></datalist><datalist id="p_gd">${["0","1","2","3","4","5","2-4"].map(x=>`<option value="${x}">`).join("")}</datalist><datalist id="p_roles">${ROLES.map(r=>`<option value="${esc(r)}">`).join("")}</datalist>`;
+dls.innerHTML=`<datalist id="p_codes"></datalist><datalist id="p_mt"></datalist><datalist id="p_names"></datalist><datalist id="p_party"></datalist><datalist id="p_soct"></datalist><datalist id="p_gd">${["0","1","2","3","4","5","2-4"].map(x=>`<option value="${x}">`).join("")}</datalist><datalist id="p_roles">${ROLES.map(r=>`<option value="${esc(r)}">`).join("")}</datalist>`;
 document.body.appendChild(dls);
 const dlg=document.createElement("dialog");
 dlg.id="hsdlg";
@@ -2569,6 +2570,7 @@ function refreshLists(){
   $("p_codes").innerHTML=codes.map(c=>`<option value="${esc(c)}">`).join("");
   $("p_mt").innerHTML=d.mt.map(m=>`<option value="${esc(mtTitle(m))}">`).join("");
   $("p_names").innerHTML=d.ppl.map(x=>`<option value="${esc(x.name)}">`).join("");
+  $("p_soct").innerHTML=(d.ct||[]).filter(h=>h.so).map(h=>`<option value="${esc(h.so)}" label="${esc(h.ten)}">`).join("");
   $("p_party").innerHTML=[...partyGroups().values()].map(o=>o.canon).sort((a,b)=>a.localeCompare(b,"vi")).map(v=>`<option value="${esc(v)}">`).join("");
   opts($("pfc"),codes,"Mọi pháp nhân");
 }
@@ -4842,22 +4844,53 @@ const partyKey=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").
 function partyGroups(){const m=new Map();((PD().ct)||[]).forEach(h=>{const v=String(h.party||"").trim();if(!v)return;const k=partyKey(v)||v.toLowerCase(),o=m.get(k)||{c:{}};o.c[v]=(o.c[v]||0)+1;m.set(k,o)});
   m.forEach(o=>{o.canon=Object.entries(o.c).sort((a,b)=>b[1]-a[1]||a[0].length-b[0].length)[0][0]});return m}
 const ctCanon=v=>{v=String(v||"").trim();const g=partyGroups().get(partyKey(v)||v.toLowerCase());return g?g.canon:v};
-const ctLab=h=>[h.ten,h.party,h.ngay?fmt(h.ngay):"",h.gt!==""&&h.gt!=null?money(h.gt):""].map(x=>String(x==null?"":x).trim()).filter(Boolean).join(" · ");
+const ctSoK=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase().replace(/[^a-z0-9]+/g,"");
+const ctBySo=(v,selfId,onlyMain)=>{const k=ctSoK(v);return k?(PD().ct||[]).find(h=>h.id!==selfId&&ctSoK(h.so)===k&&(!onlyMain||!h.cha_id))||null:null};
+const ctLab=h=>[h.ten,h.so?"số "+h.so:"",h.party,h.ngay?fmt(h.ngay):"",h.gt!==""&&h.gt!=null?money(h.gt):""].map(x=>String(x==null?"":x).trim()).filter(Boolean).join(" · ");
 const ctPg=(h,all)=>{const P=h.cha_id?all.find(x=>String(x.id)===String(h.cha_id)):null,proj=h.proj||(P&&P.proj)||"",gd=(h.gd!==""&&h.gd!=null)?h.gd:(P&&P.gd!==""&&P.gd!=null?P.gd:"");
   return{proj,gd,txt:[proj,gd===""?"":(String(gd)==="0"?"chung dự án":"GĐ"+gd)].filter(Boolean).join(" · ")}};
-const CT_STOP=new Set(["phu","luc","hd","hop","dong","plhd","hdtc","so","va","cua","tai","cho","voi","gd","giai","doan","nha","thau","cong","ty","tnhh","cp","co","phan"]);
+const CT_STOP=new Set(["phu","luc","hd","hop","dong","plhd","hdtc","so","va","tai","cho","voi","gd","giai","doan","thau","cong","ty","tnhh","cp","co","phan"]);
 const ctTok=t=>{let w=nzs(String(t||"").replace(/hdtc/gi,"hợp đồng thi công")).split(" ").filter(x=>x.length>=3&&!/^\d+$/.test(x));return new Set(w.filter(x=>!CT_STOP.has(x)||x==="cong"&&false))};
 function ctSuggest(me,A,selfId){const mt=ctTok(me.ten.replace(/phụ lục|plhđ|plhd/gi," ")),pk=partyKey(me.party);
-  return A.filter(h=>h.id!==selfId&&!h.cha_id).map(h=>{const ht=ctTok(h.ten);let ov=0;mt.forEach(w=>{if(ht.has(w))ov++});
-    const sp=pk&&partyKey(h.party)===pk,sc=ov*2+(sp?5:0)+(me.co&&norm(h.co)===norm(me.co)?1:0)+(me.proj&&norm(h.proj)===norm(me.proj)?2:0);
-    return{h,sc,ok:sp||ov>=2}}).filter(x=>x.ok&&x.sc>=4).sort((a,b)=>b.sc-a.sc).slice(0,3)}
+  return A.filter(h=>h.id!==selfId&&!h.cha_id&&h.st==="Đã ký").map(h=>{const ht=ctTok(h.ten);let ov=0;const kw=[];mt.forEach(w=>{if(ht.has(w)){ov++;kw.push(w)}});
+    const sp=pk&&partyKey(h.party)===pk,sc=ov*3+(sp?5:0)+(me.co&&norm(h.co)===norm(me.co)?1:0)+(me.proj&&norm(h.proj)===norm(me.proj)?2:0);
+    return{h,sc,kw,sp,ok:sp||ov>=2}}).filter(x=>x.ok&&x.sc>=4).sort((a,b)=>b.sc-a.sc).slice(0,3)}
 function ctSug(){if(dsec!=="ct")return;const sel=$("h_cha_id");if(!sel)return;const g=k=>($("h_"+k)||{value:""}).value;
   let box=$("ctsug");if(!box){box=document.createElement("div");box.id="ctsug";box.className="full";box.style.cssText="margin-top:-6px;font-size:12px;font-weight:400";sel.closest("label").after(box)}
-  const L=!sel.value&&/phụ lục|plhđ|plhd|\bPL\s?\d/i.test(g("ten"))?ctSuggest({ten:g("ten"),party:g("party"),co:g("co"),proj:g("proj")},PD().ct||[],editId):[];
-  const html=L.length?"Gợi ý hợp đồng chính (bấm để chọn): "+L.map(x=>`<button type="button" data-ctpick="${esc(x.h.id)}" style="margin:2px 4px 2px 0">${esc(ctLab(x.h))}</button>`).join(""):(!sel.value&&/phụ lục|plhđ|plhd/i.test(g("ten"))?'<small style="color:var(--mute)">Chưa tìm thấy hợp đồng chính phù hợp. Nhập đúng đối tác hoặc chọn tay ở ô trên.</small>':"");
+  const isPl=!!($("ct_ispl")||{}).checked;
+  const L=!sel.value&&isPl?ctSuggest({ten:g("ten"),party:g("party"),co:g("co"),proj:g("proj")},PD().ct||[],editId):[];
+  const html=L.length?"Gợi ý hợp đồng chính (bấm để chọn): "+L.map(x=>`<button type="button" data-ctpick="${esc(x.h.id)}" style="margin:2px 4px 2px 0">${esc(ctLab(x.h))}</button><small style="color:var(--mute);margin-right:8px"> ${esc([x.sp?"cùng đối tác":"",x.kw.length?"trùng từ: "+x.kw.join(", "):""].filter(Boolean).join(" · "))}</small>`).join(""):(!sel.value&&isPl?'<small style="color:var(--mute)">Chưa tìm thấy hợp đồng chính phù hợp. Chưa có hợp đồng chính thì cứ lưu, nối lại sau.</small>':"");
   if(box.dataset.h!==html){box.dataset.h=html;box.innerHTML=html}}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-ctpick]");if(!b)return;e.preventDefault();const sel=$("h_cha_id");if(sel){sel.value=b.dataset.ctpick;const P=(PD().ct||[]).find(h=>String(h.id)===b.dataset.ctpick);
   if(P){if(!$("h_proj").value&&P.proj){const pr=$("h_proj");if(![...pr.options].some(o=>o.value===P.proj||o.text===P.proj))pr.add(new Option(P.proj));pr.value=P.proj}if(!$("h_gd").value&&P.gd!==""&&P.gd!=null)$("h_gd").value=P.gd}ctSug()}});
+function ctPlVis(){const c=$("ct_ispl"),sel=$("h_cha_id");if(!c||!sel)return;const on=c.checked;
+  [$("ct_find"),sel,$("ct_sochinh")].forEach(el=>{const l=el&&el.closest("label");if(l)l.style.display=on?"":"none"});
+  if(!on){sel.value="";const f=$("ct_find");if(f)f.value="";const s2=$("ct_sochinh");if(s2)s2.value=""}
+  const b=$("ctsug");if(b&&!on){b.dataset.h="";b.innerHTML=""}}
+function ctFindOpts(){const sel=$("h_cha_id"),q=$("ct_find");if(!sel||!q)return;const cur=sel.value,toks=norm(q.value).split(" ").filter(Boolean);
+  const L=(PD().ct||[]).filter(h=>h.id!==editId&&!h.cha_id&&(h.st==="Đã ký"||String(h.id)===cur)).filter(h=>!toks.length||String(h.id)===cur||toks.every(t=>norm([h.ten,h.so,h.party,h.proj,h.loai,h.note].join(" ")).includes(t))).sort((a,b)=>ctLab(a).localeCompare(ctLab(b),"vi"));
+  sel.innerHTML='<option value="">— Đây là hợp đồng chính —</option>'+L.map(h=>`<option value="${esc(h.id)}"${String(h.id)===cur?" selected":""}>${esc(ctLab(h))}</option>`).join("");
+  const n=$("ct_find_s");if(n)n.textContent=toks.length?(L.filter(h=>String(h.id)!==cur).length+" hợp đồng đã ký khớp"):""}
+function ctFormInit(){if(dsec!=="ct")return;const sel=$("h_cha_id"),so=$("h_so");if(!sel||!so)return;
+  if(!$("ct_ispl")){const l=document.createElement("label");l.className="full";l.style.cssText="flex-direction:row;align-items:center;gap:8px;font-weight:600";l.innerHTML='<input type="checkbox" id="ct_ispl" style="width:auto;margin:0"> Đây là phụ lục hợp đồng (PL HĐ)';sel.closest("label").before(l);
+    $("ct_ispl").checked=!!sel.value||/phụ lục|plhđ|plhd|\bPL\s?\d/i.test(($("h_ten")||{}).value||"");ctPlVis()}
+  if(!$("ct_find")){const l=document.createElement("label");l.className="full";l.innerHTML='Tìm hợp đồng chính đã ký (gõ từ khóa: cửa cuốn, xưởng, tên đối tác…)<input id="ct_find" type="search" autocomplete="off"><small id="ct_find_s" style="font-weight:400;color:var(--mute)"></small>';sel.closest("label").before(l)}
+  if(!$("ct_sochinh")){const l=document.createElement("label");l.className="full";l.innerHTML='Số hợp đồng chính (gõ số để tự nối, không cần chọn ở ô trên)<input id="ct_sochinh" list="p_soct" autocomplete="off"><small id="ct_sochinh_s" style="font-weight:400"></small>';sel.closest("label").after(l);
+    const P=editId&&sel.value?(PD().ct||[]).find(h=>String(h.id)===String(sel.value)):null;if(P&&P.so)$("ct_sochinh").value=P.so}
+  if(!$("ct_so_s")){const m=document.createElement("small");m.id="ct_so_s";m.className="full";m.style.cssText="display:block;font-weight:400;margin-top:-6px";so.closest("label").after(m)}}
+function ctFill(P){const set=(id,v)=>{const el=$(id);if(el&&!el.value&&v!==""&&v!=null){if(el.tagName==="SELECT"&&![...el.options].some(o=>o.value===v||o.text===v))el.add(new Option(v));el.value=v}};
+  set("h_co",P.co);set("h_party",P.party);set("h_proj",P.proj);set("h_gd",P.gd)}
+function ctSoLink(ev){if(dsec!=="ct"||!ev||!ev.target)return;const id=ev.target.id,sel=$("h_cha_id");
+  if(id==="ct_ispl"){$("ct_ispl").dataset.man=1;ctPlVis();ctSug();return}
+  if(id==="h_ten"){const c=$("ct_ispl");if(c&&!c.dataset.man&&!c.checked&&/phụ lục|plhđ|plhd|\bPL\s?\d/i.test(ev.target.value)){c.checked=true;ctPlVis()}}
+  if(id==="ct_find"){ctFindOpts();return}
+  if(id==="ct_sochinh"){const v=ev.target.value.trim(),st=$("ct_sochinh_s");if(!v){st.textContent="";return}
+    const P=ctBySo(v,editId,true);if(P){sel.value=P.id;ctFill(P);st.innerHTML='<span style="color:var(--ok)">✓ Đã nối với: '+esc(ctLab(P))+'. Dự án, giai đoạn, đối tác trống đã được điền theo hợp đồng này.</span>';ctSug()}
+    else st.innerHTML='<span style="color:var(--mute)">Chưa có hợp đồng chính số này. Không sao, cứ lưu phụ lục; khi nhập hợp đồng chính sau thì nối lại.</span>'}
+  if(id==="h_cha_id"){const P=sel.value?(PD().ct||[]).find(h=>String(h.id)===sel.value):null;const c=$("ct_sochinh");if(c)c.value=P&&P.so?P.so:"";if(P)ctFill(P);const st=$("ct_sochinh_s");if(st)st.textContent=""}
+  if(id==="h_so"){const M=ctBySo(ev.target.value,editId,false),m=$("ct_so_s");if(!m)return;
+    const h=M?'<span class="wn1">Đã có hợp đồng số này:</span> '+esc(ctLab(M))+' <button type="button" data-ctopen="'+esc(M.id)+'">Mở hợp đồng đó để sửa</button>':"";if(m.dataset.h!==h){m.dataset.h=h;m.innerHTML=h}}}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-ctopen]");if(!b)return;e.preventDefault();openD(b.dataset.ctopen,"ct")});
 const CT_HEN_NGAY=0;
 function ctAutoHen(ev){if(dsec!=="ct"||!ev||!ev.target||ev.target.id!=="h_ngay")return;const n=$("h_ngay"),h=$("h_hen");if(!n||!h||!n.value)return;
   if(h.value&&h.dataset.auto!==h.value)return;const d=new Date(n.value+"T00:00:00");if(isNaN(d))return;d.setDate(d.getDate()+CT_HEN_NGAY);
@@ -4868,6 +4901,8 @@ function ctKt(){const A=(PD().ct||[]),ids=new Set(A.map(h=>String(h.id))),R=[];
       else if(!ids.has(String(h.cha_id)))R.push({bang:"ct",id:h.id,noi_dung:"Phụ lục trỏ tới hợp đồng chính không còn tồn tại (cha_id="+h.cha_id+"): "+ctLab(h)});
       else if(A.find(x=>String(x.id)===String(h.cha_id)).cha_id)R.push({bang:"ct",id:h.id,noi_dung:"Hợp đồng chính cũng là một phụ lục (chỉ nối 1 cấp): "+ctLab(h)})}
     else if(/phụ lục|\bPLHĐ|\bPL\s?\d/i.test(h.ten||""))R.push({bang:"ct",id:h.id,muc_do:"nhắc",noi_dung:"Tên có vẻ là phụ lục nhưng chưa chọn hợp đồng chính: "+ctLab(h)})});
+  {const m=new Map();A.forEach(h=>{const k=ctSoK(h.so);if(!k)return;if(!m.has(k))m.set(k,[]);m.get(k).push(h)});
+   m.forEach(L=>{if(L.length>1)R.push({bang:"ct",id:L[0].id,noi_dung:"Trùng số hợp đồng “"+L[0].so+"” ở "+L.length+" hợp đồng: "+L.map(h=>h.ten).join("; ")})})}
   partyGroups().forEach(o=>{const n=Object.keys(o.c);if(n.length>1)R.push({bang:"ct",muc_do:"nhắc",noi_dung:"Cùng một đối tác nhưng ghi nhiều tên: "+n.map(x=>"“"+x+"” ("+o.c[x]+")").join(", ")+". Nên thống nhất thành “"+o.canon+"” (mở từng hợp đồng, lưu lại là app tự đổi)."})});
   A.forEach(h=>{const g=ctPg(h,A);if(!g.proj||g.gd!=="")return;const pj=(PD().prj||[]).find(x=>norm(x.name)===norm(g.proj));
     if(pj&&+pj.gd>1)R.push({bang:"ct",id:h.id,muc_do:"nhắc",noi_dung:"Hợp đồng thuộc dự án "+g.proj+" (nhiều giai đoạn) nhưng chưa ghi giai đoạn: "+ctLab(h)})});return R}
@@ -4902,7 +4937,7 @@ function rCt(r,all){
   const hard=gaps.filter(g=>g.h);
   const GT=new Map();gaps.forEach(g=>{const k=ctGType(g);if(!GT.has(k))GT.set(k,[]);GT.get(k).push(g)});
   const gpBody=[...GT.entries()].sort((x,y)=>y[1].filter(g=>g.h).length-x[1].filter(g=>g.h).length||y[1].length-x[1].length).map(([k,L])=>`<details class="gpg"${L.some(g=>g.h)?" open":""}><summary><b>${esc(k)}</b> (${L.length})${L.some(g=>g.h)?` <span class="wn1" style="font-size:12px">${L.filter(g=>g.h).length} cần xử lý ngay</span>`:""}</summary>${L.map(g=>`<div class="act${g.h?" wnrow":""}" style="cursor:pointer" data-wgo="ct" data-wc="${esc(g.c)}" data-wt="${esc(g.t)}"><span class="d">${chip(g.c)}</span><span>${esc(g.t)}</span></div>`).join("")}</details>`).join("");
-  const gp=`<div class="panel full${hard.length?" warnp":""}" style="margin:0 0 12px"><h3 data-gptog style="cursor:pointer;user-select:none" title="Bấm để thu gọn / mở rộng">${ctGpOpen?"▾":"▸"} ${hard.length?"⚠ ":""}Rà soát rủi ro hợp đồng và công việc (${gaps.length})${hard.length?` <span class="wn1" style="font-size:12px">${hard.length} cần xử lý ngay</span>`:""} <small style="color:var(--mute);font-weight:400">${ctGpOpen?"thu gọn":"bấm để xem, gom theo loại"}</small></h3><div${ctGpOpen?"":" hidden"}>${gaps.length?gpBody:'<small style="color:var(--mute)">Chưa phát hiện thiếu sót.</small>'}<small style="display:block;color:var(--mute);margin-top:6px">Mục này là rủi ro pháp lý. Lỗi nhập liệu (thiếu id, tên đối tác ghi lệch…) xem ở nút ⚠ “lỗi dữ liệu” đầu trang.</small></div><div style="margin-top:8px"><button data-ctsync class="primary">Đồng bộ công việc từ hợp đồng</button> <button data-ctfromtask>Tạo hồ sơ hợp đồng từ việc Review HĐ</button> <small style="color:var(--mute)">Mỗi hợp đồng tạo (hoặc cập nhật) một công việc "Review HĐ ..." ở tab Công việc; hợp đồng đã trả ý kiến tự tính 1 HĐ đã kiểm tra trong báo cáo.</small></div></div>`;
+  const gp=`<div class="panel full${hard.length?" warnp":""}" style="margin:0 0 12px"><h3 data-gptog style="cursor:pointer;user-select:none" title="Bấm để thu gọn / mở rộng">${ctGpOpen?"▾":"▸"} ${hard.length?"⚠ ":""}Rà soát rủi ro hợp đồng và công việc (${gaps.length})${hard.length?` <span class="wn1" style="font-size:12px">${hard.length} cần xử lý ngay</span>`:""} <small style="color:var(--mute);font-weight:400">${ctGpOpen?"thu gọn":"bấm để xem, gom theo loại"}</small></h3><div${ctGpOpen?"":" hidden"}>${gaps.length?gpBody:'<small style="color:var(--mute)">Chưa phát hiện thiếu sót.</small>'}${(()=>{const N=ctKtSafe().filter(ktSoft);return N.length?`<details class="gpg"><summary><b>Nhắc nhập liệu</b> (${N.length}) <small style="color:var(--mute)">không tính là lỗi</small></summary>${N.map(x=>`<div class="act"><span>${esc(x.noi_dung)}</span></div>`).join("")}</details>`:""})()}<small style="display:block;color:var(--mute);margin-top:6px">Mục này là rủi ro pháp lý. Lỗi nhập liệu (thiếu id, tên đối tác ghi lệch…) xem ở nút ⚠ “lỗi dữ liệu” đầu trang.</small></div><div style="margin-top:8px"><button data-ctsync class="primary">Đồng bộ công việc từ hợp đồng</button> <button data-ctfromtask>Tạo hồ sơ hợp đồng từ việc Review HĐ</button> <small style="color:var(--mute)">Mỗi hợp đồng tạo (hoặc cập nhật) một công việc "Review HĐ ..." ở tab Công việc; hợp đồng đã trả ý kiến tự tính 1 HĐ đã kiểm tra trong báo cáo.</small></div></div>`;
   const sumRows=cos.map(c=>{const m=all.filter(h=>same(h.co,c));return `<tr><td>${chip(c)}</td><td class="num">${m.length}</td><td class="num">${m.filter(h=>!done(h)).length}</td><td class="num">${m.filter(done).length}</td><td class="num">${m.filter(h=>h.rr==="Cao").length?'<span class="wn1">'+m.filter(h=>h.rr==="Cao").length+"</span>":"0"}</td><td class="num">${m.filter(exp).length?'<span class="wn1">'+m.filter(exp).length+"</span>":"0"}</td><td class="num">${money(m.reduce((s,h)=>s+(+h.gt||0),0))}</td></tr>`}).join("");
   const F=ctF,qn=norm(F.q),pgOf=h=>ctPg(h,all);
   const projs=[...new Set(all.map(h=>pgOf(h).proj).filter(Boolean))].sort((x,y)=>x.localeCompare(y,"vi")),sts=[...new Set(CTS.concat(all.map(h=>h.st||"Chờ review")))],rrs=[...new Set(CTR.concat(all.map(h=>h.rr||"Chưa đánh giá")).filter(Boolean))];
@@ -4914,7 +4949,7 @@ function rCt(r,all){
   const flat=[];ctSorted(rf.filter(h=>!isKid(h)),done).forEach(h=>{flat.push({h,lv:0});if(!ctKidsClosed.has(String(h.id)))rf.filter(k=>isKid(k)&&String(k.cha_id)===String(h.id)).sort((x,y)=>String(x.ngay||"").localeCompare(String(y.ngay||""))).forEach(k=>flat.push({h:k,lv:1}))});
   let nn=0;
   const rowH=({h,lv})=>{const I=ctInfo(h),g=pgOf(h),P=h.cha_id?byId.get(String(h.cha_id)):null,K=lv?[]:ctKids(h.id,all),tot=(+h.gt||0)+K.reduce((q,k)=>q+(+k.gt||0),0);
-    const sub=[h.loai,h.party,g.txt].filter(Boolean).map(esc).join(" | ");
+    const sub=[h.loai,h.so?"Số "+h.so:"",h.party,g.txt].filter(Boolean).map(esc).join(" | ");
     const det=[h.note?`<div>${esc(String(h.note).slice(0,500))}</div>`:"",I.isRel?`<div><span class="wn1">Bên liên quan</span> ${esc(I.rel.join("; ")||"Đánh dấu thủ công")}${h.tq?` · <span style="color:var(--ok)">${esc(h.tq)}</span>`:""}</div>`:(h.tq?`<div>${esc(h.tq)}</div>`:""),`<div style="color:var(--mute)">${[h.who?"Người yêu cầu: "+esc(h.who):"",h.hl?"Hiệu lực từ "+fmt(h.hl):"",h.kq?"Trả ý kiến "+fmt(h.kq):"",h.hen?"Hạn trả "+fmt(h.hen):""].filter(Boolean).join(" · ")}</div>`].filter(Boolean).join("")||'<span style="color:var(--mute)">Chưa có ghi chú. Bấm vào dòng để sửa.</span>';
     return `<tr data-id="${h.id}"${lv?' class="ctk"':""}><td class="num">${lv?"↳":++nn}</td><td>${chip(h.co)}</td><td class="t"><button class="ctx" data-ctdt="${h.id}" title="Xem ghi chú, nghị quyết">▸</button>${esc(h.ten)}${I.isRel?' <span class="wn1" title="Bên liên quan">⚑</span>':""}${sub?`<small>${sub}</small>`:""}${!lv&&P?`<small class="s">↳ Phụ lục của: ${esc(ctLab(P))}</small>`:""}${K.length?`<small class="s"><button class="ctx" data-ctkt="${h.id}">${ctKidsClosed.has(String(h.id))?"▸":"▾"} ${K.length} phụ lục</button> giá trị sau điều chỉnh ${money(tot)} đồng</small>`:""}</td><td class="num">${h.gt!==""&&h.gt!=null?money(h.gt):""}</td><td>${h.ngay?fmt(h.ngay):""}${h.hen?` <small class="s">hạn ${fmt(h.hen)}</small>`:""}${h.kq?`<small class="s">trả ${fmt(h.kq)}</small>`:""}</td><td>${stT(h)}</td><td>${rrT(h)}</td><td>${hhT(h)}</td></tr><tr class="ctd" data-ctdr="${h.id}" hidden><td></td><td colspan="7">${det}</td></tr>`};
   const tbl=r.length?(rf.length?`<table class="m"><thead><tr><th>STT</th>${ctTh("co","Doanh nghiệp")}${ctTh("ten","Hợp đồng")}${ctTh("gt","Giá trị (đồng)")}${ctTh("ngay","Ngày nhận / hạn review")}${ctTh("st","Tình trạng")}${ctTh("rr","Rủi ro")}${ctTh("hh","Hết hạn")}</tr></thead><tbody>${flat.map(rowH).join("")}</tbody></table>`:`<div class="empty" style="margin:8px 0">Không có hợp đồng nào khớp bộ lọc. Bấm “Bỏ lọc”.</div>`):`<div class="empty" style="margin:8px 0">Chưa có hợp đồng nào. Bấm "Thêm hợp đồng" hoặc "Nhập CSV".</div>`;
@@ -5043,12 +5078,13 @@ const docCell=(tab,r)=>{const D=docsOf(tab,r);
   if(!n)return '<span class="nodoc">chưa có file</span>';
   return `<details class="docl"><summary>${n} file</summary><div class="docp">${D.map(h=>`<div class="docr"><span>${esc(docLbl(h))}</span>${String(h.link||"").trim()?lkC(h.link):'<span class="nodoc">chưa có file</span>'}</div>`).join("")}</div></details>`};
 const docMiss=(tab,r)=>{const D=docsOf(tab,r);if(!D.length)return(r.link||r.lk||/không áp dụng|miễn/i.test(String(r.st||"")))?"":"chưa có tài liệu";const k=D.filter(h=>!String(h.link||"").trim());return k.length?k.length+" tài liệu chưa có file: "+k.map(docLbl).join("; "):""};
+const ktSoft=r=>String(r.muc_do||"")==="nhắc";
 const ktOpen=r=>!/^(đã (sửa|xử lý|khắc phục)|xong|đóng|ok|bỏ qua)/i.test(String(r.trang_thai||r.st||"").trim());
 const ctKtSafe=()=>{try{return ctKt()}catch(e){return[]}};
-function ktRefresh(){const b=document.getElementById("ktbtn");if(!b)return;const R=(window.KT_ROWS||[]).concat(ctKtSafe());
+function ktRefresh(){const b=document.getElementById("ktbtn");if(!b)return;const R=(window.KT_ROWS||[]).concat(ctKtSafe()).filter(r=>!ktSoft(r));
   if(!R.length&&!window.KT_SEEN){b.hidden=true;return}
   const n=R.filter(ktOpen).length;b.hidden=false;b.className="ktb"+(n?"":" ok");b.textContent=n?"⚠ "+n+" lỗi dữ liệu":"✓ Không có lỗi dữ liệu"}
-function ktShow(){const R=(window.KT_ROWS||[]).concat(ctKtSafe()).filter(ktOpen),T=["noi_dung","mo_ta","loi","thong_bao","message","van_de"],H=["muc","bang","tab","loai","muc_do","id_dong","id","proj"];
+function ktShow(){const R=(window.KT_ROWS||[]).concat(ctKtSafe()).filter(r=>ktOpen(r)&&!ktSoft(r)),T=["noi_dung","mo_ta","loi","thong_bao","message","van_de"],H=["muc","bang","tab","loai","muc_do","id_dong","id","proj"];
   const sk=new Set(["_sh","trang_thai","st"].concat(T,H));
   $("kttl").textContent="Kiểm tra dữ liệu: "+R.length+" lỗi";
   $("ktbody").innerHTML=R.length?R.map(r=>{const t=T.find(k=>r[k]);return `<div class="ktr">${H.filter(k=>r[k]!==undefined&&r[k]!=="").map(k=>`<span class="ktg">${esc(r[k])}</span>`).join("")}<b>${esc(t?r[t]:"(không có mô tả)")}</b>${Object.keys(r).filter(k=>!sk.has(k)&&r[k]!=="").map(k=>`<small>${esc(k)}: ${esc(r[k])}</small>`).join("")}</div>`}).join(""):'<small style="color:var(--mute)">Không có lỗi nào đang mở.</small>';
@@ -5138,7 +5174,7 @@ function openD(id,s,pre){
     else if(f.t==="area")inp=`<textarea ${a} rows="3">${esc(v)}</textarea>`;
     else if(f.t==="prj"){const L=projList();if(v&&!L.some(p=>norm(p)===norm(v)))L.push(v);
       inp=`<select ${a}><option value="">— Không thuộc dự án —</option>${L.map(o=>`<option${norm(o)===norm(v)?" selected":""}>${esc(o)}</option>`).join("")}</select>`}
-    else if(f.t==="ctp"){const A=PD().ct||[],L=A.filter(h=>h.id!==editId&&!h.cha_id).sort((p,q)=>ctLab(p).localeCompare(ctLab(q),"vi"));
+    else if(f.t==="ctp"){const A=PD().ct||[],L=A.filter(h=>h.id!==editId&&!h.cha_id&&(h.st==="Đã ký"||String(h.id)===String(v))).sort((p,q)=>ctLab(p).localeCompare(ctLab(q),"vi"));
       inp=`<select ${a}><option value="">— Đây là hợp đồng chính —</option>${L.map(h=>`<option value="${esc(h.id)}"${String(h.id)===String(v)?" selected":""}>${esc(ctLab(h))}</option>`).join("")}${v&&!L.some(h=>String(h.id)===String(v))?`<option value="${esc(v)}" selected>(không tìm thấy hợp đồng chính: ${esc(v)})</option>`:""}</select>`}
     else if(f.t==="mau"){const L=PD().mau.filter(m=>m.st!=="Hết hiệu lực").map(mauLab);if(v&&!L.some(p=>norm(p)===norm(v)))L.push(v);
       inp=`<select ${a}><option value="">— Không dựa trên mẫu —</option>${L.map(o=>`<option${norm(o)===norm(v)?" selected":""}>${esc(o)}</option>`).join("")}</select>`}
@@ -5152,7 +5188,7 @@ function openD(id,s,pre){
     L.addEventListener("change",sync);
     T.addEventListener("change",sug);
     if(!H.value)sug();else{const it=HSI.find(i=>i.t===T.value);if(it)L.querySelectorAll("label").forEach(l=>l.classList.toggle("sg",(it.m||[]).includes(+l.dataset.n)))}}
-  $("hsform").oninput=$("hsform").onchange=ev=>{pplCheck(ev);ctSug();ctAutoHen(ev)};pplCheck();ctSug();
+  $("hsform").oninput=$("hsform").onchange=ev=>{pplCheck(ev);ctSug();ctAutoHen(ev);ctSoLink(ev)};pplCheck();ctFormInit();ctSug();
   dlg.showModal();
 }
 $("pcol").onclick=()=>{if(sec==="pos")PD().pos.forEach(x=>posClosed.add(norm(x.co)));else grp(PD().own).forEach(g=>ownClosed.add(g.co+"|"+g.asof));renderProf()};$("pexpd").onclick=()=>{(sec==="pos"?posClosed:ownClosed).clear();renderProf()};
