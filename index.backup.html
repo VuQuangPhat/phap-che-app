@@ -5092,11 +5092,18 @@ function ktShow(){const R=(window.KT_ROWS||[]).concat(ctKtSafe()).filter(r=>ktOp
 document.addEventListener("click",e=>{if(e.target.closest("#ktbtn"))ktShow();if(e.target.closest("#ktclose"))$("ktdlg").close()});
 function pjTbl(h,rows,fn){return rows.length?`<div class="pjw"><table class="pjk"><thead><tr>${h.map(x=>"<th>"+x+"</th>").join("")}</tr></thead><tbody>${rows.map(fn).join("")}</tbody></table></div>`:""}
 function pjSec(pk,title,n,body,def){const o=pjState[pk]!==undefined?pjState[pk]:!!def;return `<details class="pjg" data-pk="${esc(pk)}"${o?" open":""}><summary><b>${title}</b> <span class="pjn">(${n})</span></summary>${body}</details>`}
+/* dk.pl_id -> prof_pl (nhiều id ngăn cách bằng ;). Có pl_id: số, ngày, cơ quan, link, hiệu lực lấy từ prof_pl, trạng thái tự suy ra. Không có pl_id: giữ cách cũ. */
+function dkPl(r){const ids=pjIds(r.pl_id);if(!ids.length)return null;const P=PX("pl"),docs=[],bad=[];ids.forEach(i=>{const d=P.find(x=>String(x.id)===i);d?docs.push(d):bad.push(i)});
+  return{ids,docs,bad,st:!docs.length?"Chưa có":bad.length?"Có một phần":"Đã có"}}
+function dkPlRow(r,L){const D=L.docs,fm=d=>esc(d.so||d.ten||d.id)+(d.ngay?`<small>${pjD(d.ngay)}${d.han?" · hiệu lực đến "+pjD(d.han):""}</small>`:(d.han?`<small>hiệu lực đến ${pjD(d.han)}</small>`:"")),
+  cq=[...new Set(D.map(d=>String(d.cq||"").trim()).filter(Boolean))].map(esc).join("<br>"),
+  lk=D.map(d=>String(d.lk||"").trim()?`<div>${lkC(d.lk)}${D.length>1?` <small>${esc(d.so||d.id)}</small>`:""}</div>`:`<div><span class="nodoc">${D.length>1?esc(d.so||d.id)+" ":""}chưa có file</span></div>`).join("");
+  return{so:D.map(d=>`<div>${fm(d)}</div>`).join("")+(L.bad.length?`<small class="wn1">không thấy trong prof_pl: ${L.bad.map(esc).join(", ")}</small>`:""),cq,lk,st:pjSt(L.st)}}
 function pjDk(rows,HA){
   if(!rows.length)return '<small class="s">Chưa ghi nhận điều kiện nào.</small>';
   const hT=rows.some(r=>r.tang),hB=rows.some(r=>r.ben_giu);
   const ton=r=>(HA||[]).filter(h=>pjIds(h.dk_id).includes(String(r.id)));
-  return pjTbl(["Nhóm","Điều kiện","Số, ngày","Cơ quan"].concat(hT?["Tầng"]:[],hB?["Bên giữ"]:[],["Tình trạng","Thiếu","Vấn đề tồn","Link"]),rows,r=>{const t=ton(r);return `<tr data-dkid="${esc(r.id)}"><td>${esc(r.nhom)}</td><td>${esc(r.ten)}${r.pham_vi?`<small>${esc(r.pham_vi)}</small>`:""}</td><td>${esc(r.so)}${r.ngay?`<small>${pjD(r.ngay)}</small>`:""}</td><td>${esc(r.cq)}</td>${hT?`<td>${esc(r.tang)}</td>`:""}${hB?`<td>${esc(r.ben_giu)}</td>`:""}<td>${pjStd("dk",r)}</td><td>${esc(docMiss("dk",r))}</td><td>${t.length?`<span class="wn1">${t.length} mục</span>`:""}</td><td>${docCell("dk",r)}</td></tr>`})}
+  return pjTbl(["Nhóm","Điều kiện","Số, ngày","Cơ quan"].concat(hT?["Tầng"]:[],hB?["Bên giữ"]:[],["Tình trạng","Thiếu","Vấn đề tồn","Link"]),rows,r=>{const t=ton(r),L=dkPl(r),Q=L&&dkPlRow(r,L);return `<tr data-dkid="${esc(r.id)}"><td>${esc(r.nhom)}</td><td>${esc(r.ten)}${r.pham_vi?`<small>${esc(r.pham_vi)}</small>`:""}</td><td>${Q?Q.so:esc(r.so)+(r.ngay?`<small>${pjD(r.ngay)}</small>`:"")}</td><td>${Q?Q.cq:esc(r.cq)}</td>${hT?`<td>${esc(r.tang)}</td>`:""}${hB?`<td>${esc(r.ben_giu)}</td>`:""}<td>${Q?Q.st+(r.nhan?`<small>${esc(r.nhan)}${dmO("dk","nhan",r.nhan)}</small>`:""):pjStd("dk",r)}</td><td>${esc([r.thieu,Q?"":docMiss("dk",r)].map(x=>String(x||"").trim()).filter(Boolean).join("; "))}</td><td>${t.length?`<span class="wn1">${t.length} mục</span>`:""}</td><td>${Q?Q.lk:docCell("dk",r)}</td></tr>`})}
 function pjTier(x,opG,ctG){
   const F=[["Khu / cụm","khu_cum"],["Loại khu","loai_khu"],["Chủ hạ tầng","chu_ha_tang"],["Cơ quan quản lý","cq_quan_ly"],["Ngành nghề","nganh_nghe"]].filter(a=>x[a[1]]);
   let h=F.length?`<div class="pjf">${F.map(a=>`<div><span>${a[0]}</span>${esc(x[a[1]])}</div>`).join("")}</div>`:"";
@@ -5107,6 +5114,7 @@ function pjTier(x,opG,ctG){
     return h}
   const D=pjOf("dk",x),H=pjOf("ha",x);
   {const bad=[];H.forEach(r=>pjIds(r.dk_id).forEach(i=>{if(!PX("dk").some(d=>String(d.id)===i))bad.push(esc(r.noidung||r.loai||r.id)+": "+esc(i))}));if(bad.length)h+=`<div class="panel full warnp" style="margin:0 0 8px"><h3>⚠ ${bad.length} dk_id không có trong prof_dk</h3><small>${bad.join("<br>")}</small></div>`}
+  {const bad=[];D.forEach(r=>{const L=dkPl(r);if(L)L.bad.forEach(i=>bad.push(esc(r.ten||r.id)+": "+esc(i)))});if(bad.length)h+=`<div class="panel full warnp" style="margin:0 0 8px"><h3>⚠ ${bad.length} pl_id không có trong prof_pl</h3><small>${bad.join("<br>")}</small></div>`}
   const hc=H.filter(r=>/còn tồn/i.test(r.st||"")||String(r.van_de||"").trim()),hr=H.filter(r=>!hc.includes(r));
   const chung=D.filter(r=>dkAll(r)||!G.some(g=>dkIn(r,+g.gd)));
   h+=pjSec(K0+"|dkc","Điều kiện chung dự án",chung.length,pjDk(chung,H),0);
