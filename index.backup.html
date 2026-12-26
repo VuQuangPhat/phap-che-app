@@ -1750,7 +1750,7 @@ async function shGetRev(sid){const j=await shApi("/values/"+shRange("_meta")+"!A
 const SNAP={};
 const shNorm=rows=>{const r=(rows||[]).map(x=>{const a=x.slice();while(a.length&&(a[a.length-1]===""||a[a.length-1]==null))a.pop();return a});while(r.length&&!r[r.length-1].length)r.pop();return JSON.stringify(r)};
 const shHash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return h+":"+t.length};
-const shWanted=t=>t==="tasks"||t==="budget"||t==="cfg"||t==="_long"||t==="rc_items"||t==="kiem_tra"||!!SH_TAB_R[t]||t.startsWith("prof_");
+const shWanted=t=>t==="tasks"||t==="budget"||t==="cfg"||t==="_long"||t==="rc_items"||t==="kiem_tra"||t==="nganh"||!!SH_TAB_R[t]||t.startsWith("prof_");
 const shSnapFrom=T=>{const o={};Object.keys(T).forEach(t=>o[t]=shHash(shNorm(T[t])));return o};
 async function shSnapRead(sid){const titles=await shTitles(sid),want=titles.filter(shWanted);if(!want.length)return{};
   const j=await shApi("/values:batchGet?majorDimension=ROWS&valueRenderOption=UNFORMATTED_VALUE&"+want.map(t=>"ranges="+shRange(t)).join("&"),undefined,sid);
@@ -1764,14 +1764,15 @@ async function shReadSheet(sid,isA){
   SNAP[sid]=shSnapFrom(T);
   const rev=(await shGetRev(sid)).rev;let rc=[];try{rc=isA?shFromTable(T.rc_items||[]):[]}catch(e){console.error("rc_items",e)}
   /* kiem_tra, danh_muc của Sheet dự án chỉ để ĐỌC: không đưa vào CFG.prof để không bị ghi đè lên Sheet pháp chế */
+  let ng=[];try{ng=shFromTable(T.nganh||[])}catch(e){console.error("nganh",e)}
   let kt=[],dmx=[];if(T.kiem_tra)window.KT_SEEN=true;try{kt=shFromTable(T.kiem_tra||[]).map(r=>({...r,_sh:isA?"A":"B"}))}catch(e){console.error("kiem_tra",e)}
   const o=shUnpack(T);if(!isA&&o.cfg&&o.cfg.prof&&o.cfg.prof.dm){dmx=o.cfg.prof.dm;delete o.cfg.prof.dm}
-  return{o,rev,rc,kt,dmx}}
+  return{o,rev,rc,kt,dmx,ng}}
 async function shGet(){
   shNoA=false;let A=null,B=null;
   try{A=await shReadSheet(SH.id,true)}catch(e){if(SH.id2&&/403/.test(e.message))shNoA=true;else throw e}
   if(SH.id2)B=await shReadSheet(SH.id2,false);
-  window.RC_ROWS=(A&&A.rc)||[];window.KT_ROWS=[].concat((A&&A.kt)||[],(B&&B.kt)||[]);window.DMX_ROWS=(B&&B.dmx)||[];try{ktRefresh()}catch(e){}
+  window.RC_ROWS=(A&&A.rc)||[];window.KT_ROWS=[].concat((A&&A.kt)||[],(B&&B.kt)||[]);window.DMX_ROWS=(B&&B.dmx)||[];window.NG_ROWS=[].concat((A&&A.ng)||[],(B&&B.ng)||[]);try{ktRefresh()}catch(e){}
   shRev=A?A.rev:0;shRevB=B?B.rev:0;
   document.body.classList.toggle("scopeprj",shNoA);
   if(shNoA){shRO=true;shApplyRO()}
@@ -5067,6 +5068,22 @@ const pjState={};
 const pjIds=v=>String(v==null?"":v).split(/[,;\s]+/).filter(Boolean);
 const lkC=u=>u?lkA(u,"Mở"):"";
 /* ===== Hợp đồng dữ liệu: link chỉ lấy từ prof_ha (mỗi tài liệu một dòng), bảng khác nối bằng cột <bảng>_id; danh sách giá trị đọc từ danh_muc; lỗi đọc từ kiem_tra ===== */
+/* Danh mục mã ngành (tab nganh: ma, ten, ma_cu, ghi_chu), chỉ đọc. Có danh mục thì ô ngành, nghề có ô tra mã và cảnh báo mã không có trong danh mục. */
+const ngRows=()=>(window.NG_ROWS||[]).filter(r=>String(r.ma||"").trim());
+const ngTa=t=>t&&t.tagName==="TEXTAREA"&&(t.id==="h_nganh"||(t.dataset&&t.dataset.m12k==="ngadd"));
+function ngBox(ta){const R=ngRows();if(!R.length||ta.dataset.ngb)return;ta.dataset.ngb="1";const m12=!ta.id;
+  const b=document.createElement("div");b.className="ngbox";b.style.cssText="grid-column:1/-1;margin-top:4px";
+  b.innerHTML='<input type="search" placeholder="Tra mã ngành (gõ tên hoặc mã, bấm để thêm vào ô trên)" autocomplete="off" style="width:100%"><div class="ngr"></div><div class="ngw wn1" style="margin-top:4px"></div>';
+  (ta.closest("label")||ta).after(b);
+  const q=b.querySelector("input"),res=b.querySelector(".ngr"),w=b.querySelector(".ngw");
+  const warn=()=>{const set=new Set(R.map(r=>String(r.ma).trim())),bad=[];String(ta.value||"").split("\n").forEach(l=>{const m=l.match(/(?:mã ngành\s*|\|\s*)(\d{4,5})/);if(m&&!set.has(m[1]))bad.push(m[1])});
+    w.textContent=bad.length?"Mã không có trong danh mục mã ngành mới: "+[...new Set(bad)].join(", ")+".":""};
+  const find=()=>{const t=norm(q.value);res.innerHTML="";if(t.length<2)return;
+    R.filter(r=>norm(r.ma+" "+r.ten+" "+(r.ma_cu||"")).includes(t)).slice(0,8).forEach(r=>{const x=document.createElement("button");x.type="button";x.style.cssText="display:block;text-align:left;margin:2px 0;max-width:100%";x.textContent=r.ma+" · "+r.ten+(r.ma_cu?" (mã cũ "+r.ma_cu+")":"");
+      x.onclick=()=>{const n=String(ta.value||"").split("\n").filter(l=>l.trim()).length+1;ta.value=(ta.value?ta.value.replace(/\s+$/,"")+"\n":"")+(m12?r.ten+" | "+r.ma:n+". "+r.ten+" (mã ngành "+r.ma+")");
+        ta.dispatchEvent(new Event("input",{bubbles:true}));q.value="";res.innerHTML=""};res.appendChild(x)})};
+  q.oninput=find;ta.addEventListener("input",warn);warn()}
+document.addEventListener("focusin",e=>{if(ngTa(e.target))ngBox(e.target)});
 const dmRows=()=>((CFG.prof||{}).dm||[]).concat(window.DMX_ROWS||[]);
 const dmVals=(tab,f)=>{const ks=[norm(tab+f),norm("prof"+tab+f),norm(f)];for(const k of ks){const m=dmRows().filter(r=>r&&r.nhom&&norm(r.nhom)===k);if(m.length)return m.filter(r=>!/hết hiệu lực|ngưng|tắt/i.test(String(r.trang_thai||""))).map(r=>norm(r.gia_tri==null?"":r.gia_tri))}return null};
 const dmO=(tab,f,v)=>{v=String(v==null?"":v).trim();if(!v)return"";const L=dmVals(tab,f);return L&&!L.includes(norm(v))?'<span class="ndm" title="Giá trị này không có trong tab danh_muc">ngoài danh mục</span>':""};
