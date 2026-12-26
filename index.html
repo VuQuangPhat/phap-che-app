@@ -298,7 +298,7 @@ body.pf #vprof .wrap,body.pf #vprof #plist{padding:0}
 
 #vprof .oad .od.od3{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:900px){#vprof .oad .od.od3{grid-template-columns:1fr}#vprof .od3>*{grid-column:1/-1!important}}
-#vprof .mcg{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px}
+#vprof .mcg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px}#vprof .mcg>*,#vprof .od>*{min-width:0}
 #vprof .mc{border:1px solid var(--line);border-left:3px solid var(--cc);border-radius:6px;padding:8px 10px;background:color-mix(in srgb,var(--cc) 4%,var(--card))}
 #vprof .mc .mh{margin:0 0 4px}
 #vprof .mc .row{grid-template-columns:minmax(0,1fr) 80px 56px!important}#vprof .mc .bo-bar{min-width:0;width:100%}#vprof .mc .row .n{text-align:right;white-space:nowrap}
@@ -335,7 +335,7 @@ body.pp #vprof .oad .od.od3{grid-template-columns:repeat(3,minmax(0,1fr))}
 #vprof details.oad{margin:0 0 14px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
 #vprof details.oad>summary{cursor:pointer;padding:9px 12px;font-weight:600;font-size:14px;list-style:none}
 #vprof details.oad>summary::before{content:"▾ "}#vprof details.oad:not([open])>summary::before{content:"▸ "}
-#vprof .oad .od{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;padding:0 12px 12px}
+#vprof .oad .od{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;padding:0 12px 12px}
 #vprof .oad .full{grid-column:1/-1}
 #vprof .opn{border:1px solid var(--line);border-top:3px solid var(--cc,var(--c0));border-radius:6px;padding:10px 12px;background:color-mix(in srgb,var(--cc,var(--c0)) 4%,var(--card))}
 #vprof .opn.nt{--cc:var(--c0)}
@@ -1702,8 +1702,8 @@ async function shAuth(interactive,fresh){
   if(!fresh&&shTok&&Date.now()<shExp-60000)return shTok;
   if(!fresh)for(const S of [sessionStorage,localStorage])try{const m=JSON.parse(S.getItem("phapche_sh_tok2")||"null");if(m&&m.t&&m.exp-60000>Date.now()){shTok=m.t;shExp=m.exp;return shTok}}catch(e){}
   try{const d=[];for(const [n,S] of [["session",sessionStorage],["local",localStorage]])try{const m=JSON.parse(S.getItem("phapche_sh_tok2")||"null");d.push(n+": "+(m?Math.round((m.exp-Date.now())/60000)+" phút":"trống"))}catch(e){d.push(n+": lỗi")}
-    let x=document.getElementById("authdbg");if(!x){x=document.createElement("div");x.id="authdbg";x.style.cssText="position:fixed;left:6px;bottom:6px;z-index:99999;max-width:92vw;background:#fff4d6;color:#6b4e00;border:1px solid #e7cf8a;border-radius:8px;padding:6px 10px;font-size:12px;line-height:1.4;cursor:pointer;overflow-wrap:anywhere";x.title="Bấm để ẩn";x.onclick=()=>x.remove();document.body.appendChild(x)}
-    x.textContent="Đang xin token Google mới ("+(fresh?"bấm nút":interactive?"có tương tác":"tự động")+"). Token đã lưu: "+d.join("; ")+". Bản 05/11-f."}catch(e){}
+    let x=document.getElementById("authdbg");if(!x){x=document.createElement("div");x.id="authdbg";x.style.cssText="position:fixed;right:6px;top:6px;z-index:99999;max-width:min(92vw,380px);background:#fff4d6;color:#6b4e00;border:1px solid #e7cf8a;border-radius:8px;padding:6px 10px;font-size:12px;line-height:1.4;cursor:pointer;overflow-wrap:anywhere";x.title="Bấm để ẩn";x.onclick=()=>x.remove();document.body.appendChild(x)}
+    x.textContent="Đang xin token Google mới ("+(fresh?"bấm nút":interactive?"có tương tác":"tự động")+"). Token đã lưu: "+d.join("; ")+". Bản 05/11-f.";clearTimeout(x._t);x._t=setTimeout(()=>{try{x.remove()}catch(e){}},12000)}catch(e){}
   if(!interactive&&!fresh&&shAuthP)return shAuthP;
   await shLoadGsi();
   const pr=new Promise((ok,no)=>{
@@ -2079,6 +2079,8 @@ const bootHoSoCongTy=()=>{
 /* ---------- Lược đồ 4 mục ---------- */
 const ROLES=["NĐDPL","Chủ tịch HĐQT","Thành viên HĐQT","Trưởng Ban kiểm soát","Kiểm soát viên","Tổng Giám đốc","Giám đốc","Giám đốc điều hành","Người được ủy quyền","Cổ đông","Khác"];
 const DKS=["Không áp dụng","Đã đăng ký","Đang thực hiện đăng ký","Chưa đăng ký"];
+/* CSHHL có thêm "Cần điều chỉnh": đã đăng ký trước đó nhưng người hoặc tỷ lệ đã đổi, phải thông báo thay đổi (10 ngày) */
+const BODKS=["Không áp dụng","Đã đăng ký","Cần điều chỉnh","Đang thực hiện đăng ký","Chưa đăng ký"];
 const BOTC=["Tiêu chí 1: sở hữu từ 25% trở lên","Tiêu chí 1: nhóm có quan hệ gia đình / hợp đồng đạt 25%","Tiêu chí 2: kiểm soát trên thực tế","Tiêu chí 3: người quản lý có quyền hạn cao nhất","Thành viên hợp danh"];
 const MAU={4:"Giấy đề nghị đăng ký doanh nghiệp - Công ty cổ phần",7:"Danh sách cổ đông sáng lập công ty cổ phần",8:"Danh sách cổ đông là nhà đầu tư nước ngoài",10:"Danh sách chủ sở hữu hưởng lợi của doanh nghiệp",11:"Kê khai thông tin để xác định chủ sở hữu hưởng lợi của doanh nghiệp",12:"Giấy đề nghị đăng ký thay đổi nội dung Giấy chứng nhận đăng ký doanh nghiệp / Thông báo thay đổi nội dung đăng ký doanh nghiệp",13:"Giấy đề nghị đăng ký thay đổi người đại diện theo pháp luật",17:"Giấy đề nghị đăng ký hoạt động chi nhánh / văn phòng đại diện / Thông báo lập địa điểm kinh doanh",18:"Thông báo về việc lập chi nhánh / văn phòng đại diện ở nước ngoài",19:"Giấy đề nghị đăng ký thay đổi nội dung đăng ký hoạt động chi nhánh / văn phòng đại diện / địa điểm kinh doanh",20:"Thông báo về việc phản hồi kết quả rà soát thông tin đăng ký doanh nghiệp, tình trạng pháp lý",21:"Giấy đề nghị cấp đổi sang Giấy chứng nhận đăng ký doanh nghiệp",22:"Giấy đề nghị bổ sung, cập nhật thông tin đăng ký doanh nghiệp (doanh nghiệp hoạt động theo Giấy phép đầu tư)",24:"Giấy đề nghị bổ sung, cập nhật thông tin đăng ký doanh nghiệp (doanh nghiệp hoạt động theo Giấy phép thành lập)",26:"Giấy đề nghị cấp lại Giấy chứng nhận đăng ký doanh nghiệp / Giấy xác nhận thay đổi nội dung đăng ký doanh nghiệp",27:"Thông báo về việc tạm ngừng kinh doanh / tiếp tục kinh doanh trước thời hạn đã thông báo",28:"Thông báo về việc chấm dứt hoạt động chi nhánh / văn phòng đại diện / địa điểm kinh doanh",29:"Thông báo về việc chấm dứt hoạt động chi nhánh / văn phòng đại diện ở nước ngoài",30:"Thông báo về việc giải thể doanh nghiệp",31:"Thông báo về việc huỷ bỏ Nghị quyết / Quyết định giải thể doanh nghiệp",32:"Giấy đề nghị công bố nội dung đăng ký doanh nghiệp",33:"Giấy đề nghị dừng thực hiện thủ tục đăng ký doanh nghiệp",34:"Cam kết thực hiện mục tiêu xã hội, môi trường",35:"Thông báo thay đổi nội dung Cam kết thực hiện mục tiêu xã hội, môi trường",36:"Thông báo chấm dứt Cam kết thực hiện mục tiêu xã hội, môi trường"};
 const HSG=[
@@ -2097,7 +2099,7 @@ const MTL=["Họp HĐQT định kỳ","Họp HĐQT bất thường","Lấy ý ki
 const MTS=["Dự kiến","Đã gửi thông báo","Đã họp","Hoãn / hủy"],BBS=["Chưa lập","Đã lập, chờ ký","Đã ký"],NQS=["Chưa thực hiện","Đang thực hiện","Đã hoàn thành","Hủy"];
 const isGM=l=>/^ĐHĐCĐ|cổ đông/.test(l||"");
 const HSS=["Đang soạn","Chờ ký","Đã nộp","Cần bổ sung hồ sơ","Đã có kết quả"];
-const dkTag=x=>x.dk==="Chưa đăng ký"?'<span class="bad">Chưa đăng ký</span>':x.dk==="Đang thực hiện đăng ký"?'<span class="dkp">Đang thực hiện đăng ký</span>':x.dk==="Đã đăng ký"?"Đã đăng ký":"";
+const dkTag=x=>x.dk==="Chưa đăng ký"?'<span class="bad">Chưa đăng ký</span>':x.dk==="Đang thực hiện đăng ký"?'<span class="dkp">Đang thực hiện đăng ký</span>':x.dk==="Cần điều chỉnh"?'<span class="bad">Cần điều chỉnh</span>':x.dk==="Đã đăng ký"?"Đã đăng ký":"";
 const GTB=["","Bước 1/3 - Công bố","Bước 2/3 - Thanh lý, chốt nghĩa vụ","Bước 3/3 - Nộp hồ sơ"];
 const gtN=x=>{const m=String(x&&x.buoc||"").match(/(\d)\/3/);return m?+m[1]:(x&&/Giải thể doanh nghiệp/.test(x.tt)?1:0)};
 const GTL=["Công bố","Thanh lý, chốt nghĩa vụ","Nộp hồ sơ"];
@@ -2113,7 +2115,7 @@ const DV_L=["Chi nhánh","Văn phòng đại diện","Địa điểm kinh doanh"
 const UQ_PRE={hd:{t:"ký kết hợp đồng, giao dịch",get pv(){return UQ_PV},l:"Ký kết hợp đồng, giao dịch"},nd:{t:"thực hiện quyền và nghĩa vụ của người đại diện theo pháp luật",pv:"Thay mặt và nhân danh Bên A thực hiện các quyền và nghĩa vụ của người đại diện theo pháp luật của Công ty, cụ thể:\n1. Đại diện Công ty trong quan hệ với cơ quan nhà nước, tổ chức tín dụng, ngân hàng, cơ quan thuế, hải quan, bảo hiểm và các tổ chức, cá nhân khác; ký các đơn từ, văn bản, tài liệu, báo cáo, chứng từ phát sinh trong hoạt động của Công ty.\n2. Ký kết, thực hiện, sửa đổi, bổ sung, thanh lý các hợp đồng, giao dịch của Công ty trong phạm vi thẩm quyền của người đại diện theo pháp luật theo quy định của pháp luật, Điều lệ và quy chế nội bộ của Công ty.\n3. Điều hành, tổ chức thực hiện các nghị quyết, quyết định của Đại hội đồng cổ đông, Hội đồng quản trị.\n4. Đại diện Công ty tham gia tố tụng, giải quyết tranh chấp, khiếu nại, tố cáo (nếu có văn bản ủy quyền riêng cho từng vụ việc).\n5. Ký tên, sử dụng con dấu của Công ty đối với các văn bản thuộc phạm vi ủy quyền.",l:"Thực hiện quyền và nghĩa vụ của người đại diện theo pháp luật",lim:"Những nội dung thuộc thẩm quyền của Đại hội đồng cổ đông, Hội đồng quản trị; việc thay đổi người đại diện theo pháp luật, sửa đổi Điều lệ, tăng, giảm vốn điều lệ, góp vốn, chuyển nhượng, thế chấp tài sản có giá trị lớn và các giao dịch phải được cơ quan có thẩm quyền của Công ty thông qua thì chỉ được thực hiện khi có nghị quyết hoặc quyết định tương ứng. Bên B không được ủy quyền lại cho người khác. Việc ủy quyền này không làm thay đổi người đại diện theo pháp luật của Công ty đã đăng ký; Bên A vẫn chịu trách nhiệm theo quy định của pháp luật với tư cách người đại diện theo pháp luật."}};
 const UQ_CQ=["Hội đồng quản trị","Hội đồng thành viên","Chủ sở hữu công ty","Không cần (người đại diện theo pháp luật tự ký)"],UQ_ST=["Đang hiệu lực","Đã thu hồi","Hết hiệu lực"];
 const DL_L=["Điều lệ đầy đủ","Phụ lục sửa đổi, bổ sung"],DL_S=["Đang hiệu lực","Đã được thay thế","Dự thảo"];
-regList("DKS",DKS);regList("CTL",CTL);regList("VAYS",VAYS);regList("VAYL",VAYL);regList("VAYD",VAYD);regList("UQ_ST",UQ_ST);regList("UQ_CQ",UQ_CQ);regList("PLU",PLU);regList("PLS",PLS);regList("PLL",PLL);regList("NQS",NQS);regList("MTS",MTS);regList("MTL",MTL);regList("MAS",MAS);regList("HSS",HSS);regList("GTB",GTB);regList("DV_S",DV_S);regList("DV_L",DV_L);regList("DL_S",DL_S);regList("DL_L",DL_L);regList("CTS",CTS);regList("CTR",CTR);regList("CPS",CPS);regList("CPL",CPL);regList("CPK",CPK);regList("BOTC",BOTC);regList("BBS",BBS);try{listsApply()}catch(e){}
+regList("DKS",DKS);regList("BODKS",BODKS);regList("CTL",CTL);regList("VAYS",VAYS);regList("VAYL",VAYL);regList("VAYD",VAYD);regList("UQ_ST",UQ_ST);regList("UQ_CQ",UQ_CQ);regList("PLU",PLU);regList("PLS",PLS);regList("PLL",PLL);regList("NQS",NQS);regList("MTS",MTS);regList("MTL",MTL);regList("MAS",MAS);regList("HSS",HSS);regList("GTB",GTB);regList("DV_S",DV_S);regList("DV_L",DV_L);regList("DL_S",DL_S);regList("DL_L",DL_L);regList("CTS",CTS);regList("CTR",CTR);regList("CPS",CPS);regList("CPL",CPL);regList("CPK",CPK);regList("BOTC",BOTC);regList("BBS",BBS);try{listsApply()}catch(e){}
 const lkA=(u,t)=>{u=String(u||"").trim();if(!u)return"";return /^(https?:|file:)/i.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener" data-dlopen style="font-size:12px">${esc(t||"Mở bản gốc")} ↗</a>`:`<small class="s clamp" title="${esc(u)}">${esc(u)}</small>`};
 const LT_S=["Đủ","Đã lưu","Có một phần","Thiếu","Không thành lập","Không có hồ sơ","Chưa rà soát"],LT_N=["Không đưa vào phần II","1","2","3","4","5","6","7","Ngoài 7 hạng mục"];regList("LT_S",LT_S);
 const SEC={
@@ -2246,7 +2248,7 @@ const SEC={
        {k:"tc",l:"Tiêu chí xác định",t:"sel",o:BOTC},
        {k:"tl",l:"Tỷ lệ sở hữu / quyền biểu quyết đã kê khai (%)",t:"dec"},
        {k:"ngay",l:"Ngày kê khai / thông báo đến cơ quan đăng ký kinh doanh",t:"date"},
-       {k:"dk",l:"Kê khai, thông báo với cơ quan đăng ký kinh doanh",t:"sel",o:DKS},
+       {k:"dk",l:"Kê khai, thông báo với cơ quan đăng ký kinh doanh",t:"sel",o:BODKS},
        {k:"dknd",l:"Nội dung kê khai / thay đổi (VD: bổ sung CSHHL mới sau tăng vốn)",full:1},
        {k:"note",l:"Ghi chú",t:"area",full:1}]},
   hs:{lab:"Hồ sơ nộp Sở TC",one:"hồ sơ nộp Sở Tài chính",req:["co","tt"],
@@ -2819,19 +2821,19 @@ function rDash(){
   const DKI=[],IP="Đang thực hiện đăng ký",CD="Chưa đăng ký",hit=x=>x.dk===IP||x.dk===CD;
   d.co.filter(hit).forEach(x=>DKI.push({c:x.code,co:1,t:"Giấy chứng nhận đăng ký doanh nghiệp"+(x.dknd?": "+x.dknd:""),dk:x.dk}));
   d.pos.filter(x=>hit(x)&&activeP(x,t0)).forEach(x=>DKI.push({c:x.co||"-",co:1,t:x.name+" - "+[x.role,x.title].filter(Boolean).join(", "),dk:x.dk}));
-  d.bo.filter(hit).forEach(x=>DKI.push({c:x.co,co:1,t:"Kê khai CSHHL: "+x.name+(x.dknd?" - "+x.dknd:""),dk:x.dk}));
+  d.bo.filter(x=>(hit(x)||x.dk==="Cần điều chỉnh")&&!boSkip(x.co)).forEach(x=>DKI.push({c:x.co,co:1,t:"Kê khai CSHHL: "+x.name+(x.dknd?" - "+x.dknd:""),dk:x.dk}));
   d.prj.filter(hit).forEach(x=>DKI.push({c:x.name,pc:prjCo(x),co:0,t:"Giấy chứng nhận đăng ký đầu tư"+(x.dknd?": "+x.dknd:""),dk:x.dk}));
   DKI.sort((a,b)=>(a.dk===CD?0:1)-(b.dk===CD?0:1));
   if(GCO){const k=DKI.filter(i=>i.co?same(i.c,GCO):(!i.pc||same(i.pc,GCO)));DKI.length=0;DKI.push(...k)}
   const pD=`<div class="panel full"><h3>Đăng ký thay đổi với cơ quan nhà nước (${DKI.length})</h3>${DKI.length?DKI.map(i=>`<div class="act" style="cursor:pointer" data-wgo="${i.co===0?"prj":/^Giấy chứng nhận đăng ký doanh nghiệp/.test(i.t)?"co":/^Kê khai CSHHL/.test(i.t)?"bo":"pos"}" data-wc="${esc(i.c)}" data-wt="${esc(i.t)}"><span class="d">${i.co?chip(i.c):`<b>${esc(i.c)}</b>`}</span><span>${esc(i.t)}</span><span style="margin-left:auto;white-space:nowrap">${dkTag(i)}</span></div>`).join(""):'<small style="color:var(--mute)">Không có hồ sơ nào đang chờ hoặc đang thực hiện đăng ký.</small>'}</div>`;
   d.ppl.forEach(x=>{if(!x.cccd&&act.some(p=>same(p.name,x.name)))W.push([x.name,"thiếu số CCCD","ppl"])});
   d.prj.forEach(x=>{const pc=prjCo(x),pf=pc?x.name+": ":"";if(!x.owner)W.push([pc||x.name,pf+"thiếu chủ đầu tư","prj",x.name]);if(!x.nddpl)W.push([pc||x.name,pf+"thiếu NĐDPL / người điều hành dự án","prj",x.name])});
-  const BOM=boModel().out.filter(o=>!GCO||same(o.c,GCO));BOM.forEach(o=>o.warn.forEach(w=>{if(w.k==="miss")W.push([o.c,"CSHHL "+w.b.name+" ("+nf(w.b.t)+"%) đạt ngưỡng 25% nhưng chưa ghi nhận kê khai","bo"]);else if(w.k==="diff")W.push([o.c,"CSHHL "+w.b.name+": tỷ lệ đã kê khai "+nf(w.tl)+"% lệch với số tính từ sở hữu vốn "+nf(w.b.t)+"%, cần đối chiếu","bo"])}));
+  const BOM=boModel().out.filter(o=>!GCO||same(o.c,GCO));BOM.forEach(o=>o.skip||o.warn.forEach(w=>{if(w.k==="miss")W.push([o.c,"CSHHL "+w.b.name+" ("+nf(w.b.t)+"%) đạt ngưỡng 25% nhưng chưa ghi nhận kê khai","bo"]);else if(w.k==="diff")W.push([o.c,"CSHHL "+w.b.name+": tỷ lệ đã kê khai "+nf(w.tl)+"% lệch với số tính từ sở hữu vốn "+nf(w.b.t)+"%, cần đối chiếu","bo"])}));
   BOM.forEach(o=>{if(o.g&&o.g.asof&&(new Date(today())-new Date(o.g.asof))/864e5>ruleNum("bo.so_lieu_cu_ngay",183))W.push([o.c,"Số liệu sở hữu vốn chốt "+fmt(o.g.asof)+" đã quá 6 tháng, cần xác nhận lại cơ cấu cổ đông (ảnh hưởng xác định CSHHL)","own"])});
   hsGaps().filter(g=>!g.soft).forEach(g=>W.push([g.c,g.t,"hs"]));govGaps().filter(g=>g.h).forEach(g=>W.push([g.c,g.t,"pos"]));cpGaps().filter(g=>g.h).forEach(g=>W.push([g.c,g.t,"cp"]));intGaps().filter(g=>g.h).forEach(g=>W.push([g.c,g.t,wSecOf(g.t)]));
   const MG=mtGaps();MG.filter(g=>g.h).forEach(g=>W.push([g.c,g.t,"mt"]));ctGaps().filter(g=>g.h).forEach(g=>W.push([g.c,g.t,"ct"]));mauGaps().filter(g=>g.h).forEach(g=>W.push([g.c,g.t,"mau"]));plGaps().filter(g=>g.h).forEach(g=>W.push([g.c,g.t,"pl"]));vayGaps().filter(g=>g.h).forEach(g=>W.push([g.c,g.t,"vay"]));(window.__nldGaps?window.__nldGaps():[]).filter(g=>g.h).forEach(g=>W.push([g.c,g.t,"nld"]));(window.__invGaps?window.__invGaps():[]).filter(g=>g.h).forEach(g=>W.push([g.c,g.t,"inv"]));
   const nBO=new Set(BOM.flatMap(o=>o.bo.map(b=>b.key))).size;
-  const pB=`<div class="panel full"><h3>Chủ sở hữu hưởng lợi theo doanh nghiệp (ngưỡng ${TH25()}%)</h3>${BOM.length?BOM.map(o=>`<div class="act" style="cursor:pointer;align-items:flex-start" data-wgo="bo" data-wc="${esc(o.c)}" data-wt=""><span class="d">${chip(o.c)}</span><span style="flex:1">${o.bo.length?o.bo.map(b=>`<b>${esc(b.name)}</b> ${nf(b.t)}%${b.d>0&&b.i>0.005?` <small style="color:var(--mute)">(TT ${nf(b.d)}% + GT ${nf(b.i)}%)</small>`:""} ${(()=>{const s=boStat(o,b);return s==="Đã đăng ký"?'<small style="color:var(--ok)">đã kê khai</small>':s==="Đang thực hiện đăng ký"?'<span class="dkp">đang kê khai</span>':s==="Chưa đăng ký"?'<span class="wn1">⚠ chưa kê khai</span>':s==="Chưa ghi nhận"?'<span class="wn1">⚠ chưa ghi nhận kê khai</span>':""})()}`).join("<br>"):'<small style="color:var(--warn)">Chưa có cá nhân đạt 25%: xét tiêu chí kiểm soát</small>'}</span></div>`).join(""):'<small style="color:var(--mute)">Chưa có dữ liệu sở hữu vốn.</small>'}</div>`;
+  const pB=`<div class="panel full"><h3>Chủ sở hữu hưởng lợi theo doanh nghiệp (ngưỡng ${TH25()}%)</h3>${BOM.length?BOM.map(o=>`<div class="act" style="cursor:pointer;align-items:flex-start" data-wgo="bo" data-wc="${esc(o.c)}" data-wt=""><span class="d">${chip(o.c)}</span><span style="flex:1">${o.bo.length?o.bo.map(b=>`<b>${esc(b.name)}</b> ${nf(b.t)}%${b.d>0&&b.i>0.005?` <small style="color:var(--mute)">(TT ${nf(b.d)}% + GT ${nf(b.i)}%)</small>`:""} ${(()=>{const s=boStat(o,b);return s==="Đã đăng ký"?'<small style="color:var(--ok)">đã kê khai</small>':s==="Đang thực hiện đăng ký"?'<span class="dkp">đang kê khai</span>':s==="Chưa đăng ký"?'<span class="wn1">⚠ chưa kê khai</span>':s==="Cần điều chỉnh"?'<span class="wn1">⚠ cần điều chỉnh</span>':s==="Chưa ghi nhận"?'<span class="wn1">⚠ chưa ghi nhận kê khai</span>':""})()}`).join("<br>"):'<small style="color:var(--warn)">Chưa có cá nhân đạt 25%: xét tiêu chí kiểm soát</small>'}</span></div>`).join(""):'<small style="color:var(--mute)">Chưa có dữ liệu sở hữu vốn.</small>'}</div>`;
   if(GCO){const k=W.filter(w=>same(w[0],GCO));W.length=0;W.push(...k)}
   const pW=`<div class="panel full${W.length?" warnp":""}"><h3>${W.length?"⚠ ":""}Cảnh báo cần xử lý (${W.length})</h3>${W.length?W.map(w=>`<div class="act wnrow" style="cursor:pointer"${w[2]?` data-wgo="${w[2]}" data-wc="${esc(w[3]||w[0])}" data-wt="${esc(w[1])}"`:""}><span class="d">${COS().some(c=>same(c,w[0]))?chip(w[0]):`<b class="late-d">${esc(w[0])}</b>`}</span><span>${esc(w[1])}</span></div>`).join(""):'<small style="color:var(--mute)">Hồ sơ đã đủ, không có cảnh báo.</small>'}</div>`;
   /* bảng pháp nhân */
@@ -3520,11 +3522,16 @@ function qhModel(d,t0){
   if(rows.length)d.ppl.forEach(x=>{const k=pn(x.name);if(man[k]&&!(rel[k]||[]).length&&(comps.find(g=>g.keys.includes(k))||{keys:[]}).keys.length>1)
     warn.push({k:"nhom",t:x.name+" có nhóm “"+x.nhom+"” nhưng chưa có dòng quan hệ gia đình nào còn hiệu lực làm căn cứ."})});
   return{have:rows.length>0,comps,rel,warn,links,nm}}
+/* Đơn vị không đưa vào cảnh báo CSHHL: đang/đã giải thể (có hồ sơ giải thể, hoặc pháp nhân ghi giải thể đang đăng ký), hoặc liệt kê ở quy tắc bo.bo_qua (mã công ty, cách nhau dấu phẩy) */
+function boSkip(c){
+  const L=String(ruleTxt("bo.bo_qua","")).split(/[,;\n]/).map(norm).filter(Boolean);if(L.includes(norm(c)))return"Bỏ qua theo quy tắc";
+  const d=PD();if((d.hs||[]).some(h=>same(h.co,c)&&/Giải thể doanh nghiệp/.test(h.tt||"")))return"Đang/đã giải thể";
+  const r=d.co.find(x=>same(x.code,c));if(r&&(r.dk==="Đang thực hiện đăng ký"||r.dk==="Chưa đăng ký")&&/giải thể/i.test(r.dknd||""))return"Đang giải thể";return""}
 function boModel(){
   const d=PD(),M=ownModel(),t0=today(),Q=qhModel(d,t0),grpOf={},gname={},tot={};
   M.cs.forEach(c=>Object.keys(M.U[c]).forEach(k=>{const o=M.U[c][k];tot[k]=(tot[k]||0)+o.d+o.i}));
   Q.comps.forEach(g=>{const ks=g.keys.slice().sort(),top=ks.slice().sort((a,b)=>(tot[b]||0)-(tot[a]||0)||(a<b?-1:1))[0];
-    const lab=g.label||("Nhóm gia đình: "+(Q.nm[top]||top)),id=g.label?norm(g.label):"q:"+ks[0];gname[id]=lab;g.keys.forEach(k=>{grpOf[k]=id})});
+    const lab=g.label||("Gia đình "+(Q.nm[top]||top)),id=g.label?norm(g.label):"q:"+ks[0];gname[id]=lab;g.keys.forEach(k=>{grpOf[k]=id})});
   const out=M.cs.sort((a,b)=>ci(a)-ci(b)).map(c=>{
     const list=Object.keys(M.U[c]).filter(k=>k.slice(0,3)!=="co:").map(k=>{const o=M.U[c][k];return{key:k,name:o.name,d:o.d,i:o.i,t:o.d+o.i,ent:isEnt(o.name),grp:grpOf[k]||"",rel:Q.rel[k]||[]}}).filter(x=>x.t>0).sort((a,b)=>b.t-a.t);
     const gt={};list.forEach(x=>{if(x.grp&&!x.ent)gt[x.grp]=(gt[x.grp]||0)+x.t});
@@ -3539,13 +3546,13 @@ function boModel(){
     bo.forEach(b=>{if(!decl.some(x=>pn(x.name)===b.key))warn.push({k:"miss",b})});
     if(bo.length)decl.forEach(x=>{if(!bo.some(b=>b.key===pn(x.name))&&/Tiêu chí 1|Thành viên/.test(x.tc||""))warn.push({k:"stale",x})});
     decl.forEach(x=>{const b=bo.find(z=>z.key===pn(x.name));const tl=parseFloat(String(x.tl||"").replace(",","."));if(b&&tl>0&&Math.abs(tl-b.t)>0.05)warn.push({k:"diff",b,x,tl})});
-    return{c,list,bo,ents,mgr,decl,warn,g:M.latest[norm(c)]};
+    return{c,list,bo,ents,mgr,decl,warn,g:M.latest[norm(c)],skip:boSkip(c)};
   });
   return{out,M,Q,gname};
 }
 
 function boStat(o,b){const x=o.decl.find(z=>pn(z.name)===b.key);return !x?"Chưa ghi nhận":(x.dk||"Không áp dụng")}
-const BOCOL={"Đã đăng ký":"var(--ok)","Đang thực hiện đăng ký":"var(--warn)","Chưa đăng ký":"#d9777d","Chưa ghi nhận":"var(--seal)","Không áp dụng":"#cfd2d9"};
+const BOCOL={"Đã đăng ký":"var(--ok)","Đang thực hiện đăng ký":"var(--warn)","Chưa đăng ký":"#d9777d","Cần điều chỉnh":"#e0a458","Không tính cảnh báo":"#b9bdc6","Chưa ghi nhận":"var(--seal)","Không áp dụng":"#cfd2d9"};
 function qhPanel(Q){
   if(!Q.have&&!Q.comps.length)return"";
   const gs=Q.comps.filter(g=>g.keys.length>1),nmOf=k=>Q.nm[k]||k;
@@ -3554,21 +3561,23 @@ function qhPanel(Q){
   const T=Q.links.length?`<div style="overflow-x:auto"><table class="m" style="min-width:560px"><thead><tr><th>Người A</th><th>A là … của B</th><th>Người B</th><th>Từ</th><th>Đến</th><th>Trạng thái</th><th>Căn cứ</th></tr></thead><tbody>`+Q.links.map(x=>`<tr${x.ok&&x.on?"":' style="opacity:.65"'}><td class="t">${esc(x.a)}</td><td>${esc(x.qh)}</td><td class="t">${esc(x.b)}</td><td>${x.tu?fmt(x.tu):""}</td><td>${x.den?fmt(x.den):""}</td><td>${!x.ok?'<span class="bo-st bd">Ngoài danh mục</span>':x.on?'<span class="bo-st ok">Đang hiệu lực</span>':'<span class="bo-st wr">Hết hiệu lực</span>'}</td><td class="t">${esc(x.cc)}</td></tr>`).join("")+`</tbody></table></div>`:"";
   return `<details class="bo-law"><summary>Quan hệ gia đình dùng để gộp nhóm (${gs.length} nhóm${Q.warn.length?", "+Q.warn.length+" cảnh báo":""})</summary>${W}${G}${T}<small class="s" style="display:block;margin-top:6px;color:var(--mute)">Nguồn: tab prof_qh (a là … của b) và cột Nhóm ở Nhân sự. Danh mục quan hệ hợp lệ theo khoản 22 Điều 4 Luật Doanh nghiệp: ${QH_LIST.map(esc).join("; ")}.</small></details>`}
 function boDash(out){
-  const pairs=[];out.forEach(o=>o.bo.forEach(b=>pairs.push({o,b,s:boStat(o,b)})));
+  const pairs=[];out.forEach(o=>o.bo.forEach(b=>pairs.push({o,b,s:o.skip?"Không tính cảnh báo":boStat(o,b)})));
   const ppl=new Set(pairs.map(x=>x.b.key)),cnt={};pairs.forEach(x=>cnt[x.s]=(cnt[x.s]||0)+1);
-  const K=`<div class="panel full" style="grid-column:1/-1"><div class="kpis"><div class="kpi"><b>${ppl.size}</b><span>Cá nhân là CSHHL (theo tiêu chí 25%)</span></div><div class="kpi"><b>${pairs.length}</b><span>Lượt CSHHL tại các doanh nghiệp</span></div><div class="kpi"><b>${out.filter(o=>o.bo.length).length}/${out.length}</b><span>Doanh nghiệp đã xác định được CSHHL</span></div><div class="kpi ${cnt["Chưa ghi nhận"]?"late":""}"><b>${cnt["Chưa ghi nhận"]||0}</b><span>Chưa ghi nhận kê khai</span></div><div class="kpi"><b>${cnt["Đã đăng ký"]||0}</b><span>Đã kê khai, thông báo</span></div><div class="kpi"><b>${(cnt["Đang thực hiện đăng ký"]||0)}</b><span>Đang thực hiện kê khai</span></div></div></div>`;
+  const pk={};pairs.forEach(x=>{(pk[x.b.key]=pk[x.b.key]||[]).push(x.b.how)});const nG=Object.keys(pk).filter(k=>pk[k].every(h=>h==="nhóm")).length;
+  const extra=[];out.forEach(o=>o.decl.forEach(x=>{if(!o.bo.some(b=>b.key===pn(x.name)))extra.push({o,x})}));
+  const K=`<div class="panel full" style="grid-column:1/-1"><div class="kpis"><div class="kpi"><b>${ppl.size}</b><span>Cá nhân là CSHHL (đạt 25% hoặc cùng nhóm gia đình đạt 25%)${nG?`<br><small>trong đó ${nG} người vào do nhóm</small>`:""}</span></div><div class="kpi"><b>${pairs.length}</b><span>Lượt CSHHL tại các doanh nghiệp</span></div><div class="kpi"><b>${out.filter(o=>o.bo.length).length}/${out.length}</b><span>Doanh nghiệp đã xác định được CSHHL</span></div><div class="kpi ${cnt["Chưa ghi nhận"]?"late":""}"><b>${cnt["Chưa ghi nhận"]||0}</b><span>Chưa ghi nhận kê khai</span></div><div class="kpi ${cnt["Cần điều chỉnh"]?"late":""}"><b>${cnt["Cần điều chỉnh"]||0}</b><span>Cần điều chỉnh (đã đăng ký, nay đổi người hoặc tỷ lệ)</span></div><div class="kpi"><b>${cnt["Đã đăng ký"]||0}</b><span>Đã kê khai, thông báo</span></div><div class="kpi"><b>${(cnt["Đang thực hiện đăng ký"]||0)}</b><span>Đang thực hiện kê khai</span></div></div>${cnt["Không tính cảnh báo"]?`<small class="s" style="display:block;margin-top:6px;color:var(--mute)">${cnt["Không tính cảnh báo"]} lượt ở đơn vị đang giải thể hoặc được cấu hình bỏ qua: không tính vào các cảnh báo.</small>`:""}</div>`;
   /* thanh tỷ lệ top 3 */
-  const bars=out.map(o=>{const top=o.list.filter(x=>!x.ent).slice(0,3);
-    return `<div class="mc ${cx(o.c)}"><div class="mh">${chip(o.c)}</div>${top.map(x=>{const b=o.bo.find(z=>z.key===x.key),bad=b&&boStat(o,b)==="Chưa ghi nhận";return `<div class="row" style="grid-template-columns:minmax(0,1fr) 84px 50px;margin:4px 0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x.name)}">${esc(x.name)}</span><div class="bo-bar"><i class="${b?(bad?"hit rd":"hit"):""}" style="width:${Math.min(100,x.t)}%"></i><u></u></div><span class="n"${bad?' style="color:var(--seal);font-weight:700"':""}>${nf(x.t)}%</span></div>`}).join("")||'<small style="color:var(--mute)">Chưa có dữ liệu</small>'}</div>`}).join("");
+  const bars=out.map(o=>{let ni=0;const top=o.list.filter(x=>{if(x.ent)return false;ni++;return ni<=3||o.bo.some(b=>b.key===x.key)}).slice(0,7);
+    return `<div class="mc ${cx(o.c)}"><div class="mh">${chip(o.c)}${o.skip?` <small style="color:var(--mute)">${esc(o.skip)}</small>`:""}</div>${top.map(x=>{const b=o.bo.find(z=>z.key===x.key),bad=b&&!o.skip&&boStat(o,b)==="Chưa ghi nhận";return `<div class="row" style="grid-template-columns:minmax(0,1fr) 84px 50px;margin:4px 0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x.name)}">${esc(x.name)}</span><div class="bo-bar"><i class="${b?(bad?"hit rd":"hit"):""}" style="width:${Math.min(100,x.t)}%"></i><u></u></div><span class="n"${bad?' style="color:var(--seal);font-weight:700"':""}>${nf(x.t)}%</span></div>`}).join("")||'<small style="color:var(--mute)">Chưa có dữ liệu</small>'}</div>`}).join("");
   const chartA=`<div class="opn nt full" style="grid-column:1/-1"><h4>Cổ đông cá nhân lớn nhất theo doanh nghiệp (vạch đứt: ngưỡng 25%; thanh đỏ: đạt ngưỡng nhưng chưa ghi nhận kê khai)</h4><div class="mcg">${bars}</div></div>`;
   /* donut trạng thái */
-  const order=["Đã đăng ký","Đang thực hiện đăng ký","Chưa đăng ký","Chưa ghi nhận","Không áp dụng"],tot=pairs.length||1;
+  const order=["Đã đăng ký","Cần điều chỉnh","Đang thực hiện đăng ký","Chưa đăng ký","Chưa ghi nhận","Không áp dụng","Không tính cảnh báo"],tot=pairs.length||1;
   const segs=order.filter(k=>cnt[k]).map(k=>({p:cnt[k]/tot*100,name:k,color:BOCOL[k],n:cnt[k]}));
-  const chartB=`<div class="opn nt"><h4>Tình trạng kê khai CSHHL với cơ quan đăng ký</h4>${pairs.length?`<div class="dn">${donut(segs,String(pairs.length),"var(--ink)")}<div class="lgd">${segs.map(s=>`<div><i style="background:${s.color}"></i><span>${esc(s.name)}</span><b>${s.n}</b></div>`).join("")}</div></div>`:'<small style="color:var(--mute)">Chưa có CSHHL nào đạt ngưỡng.</small>'}</div>`;
+  const chartB=`<div class="opn nt"><h4>Tình trạng kê khai CSHHL với cơ quan đăng ký</h4>${pairs.length?`<div class="dn">${donut(segs,String(pairs.length),"var(--ink)")}<div class="lgd">${segs.map(s=>`<div><i style="background:${s.color}"></i><span>${esc(s.name)}</span><b>${s.n}</b></div>`).join("")}</div></div>${extra.length?`<small class="s" style="display:block;margin-top:8px;color:var(--mute)">Ngoài ra có ${extra.length} dòng kê khai không thuộc CSHHL hiện hành (dự kiến hoặc đã đổi): ${extra.map(e=>esc(e.o.c+" - "+e.x.name+" ("+(e.x.dk||"")+")")).join("; ")}.</small>`:""}`:'<small style="color:var(--mute)">Chưa có CSHHL nào đạt ngưỡng.</small>'}</div>`;
   /* ma trận */
   const agg={};out.forEach(o=>o.list.forEach(x=>{if(x.ent)return;const a=agg[x.key]=agg[x.key]||{name:x.name,max:0,by:{}};a.by[o.c]=x;a.max=Math.max(a.max,x.t)}));
   const rows=Object.values(agg).filter(a=>a.max>=10).sort((a,b)=>b.max-a.max);
-  const mt=`<div class="opn nt full" style="grid-column:1/-1"><h4>Ma trận cá nhân và doanh nghiệp (từ 10% trở lên; ô đậm: đạt 25%, là CSHHL)</h4><div style="overflow-x:auto"><table class="m ox" style="min-width:520px"><thead><tr><th>Cá nhân</th>${out.map(o=>`<th class="${cx(o.c)}" style="text-align:right">${esc(o.c)}</th>`).join("")}</tr></thead><tbody>${rows.map(a=>`<tr><td class="t"><b>${esc(a.name)}</b></td>${out.map(o=>{const x=a.by[o.c];if(!x||x.t<=0)return'<td class="hc" style="color:var(--mute)">-</td>';const hit=o.bo.some(b=>b.key===x.key);return `<td class="hc ${cx(o.c)}"><i style="width:${Math.min(100,x.t)}%"></i><span style="${hit?"font-weight:700":"color:var(--mute)"}">${nf(x.t)}%</span>${hit?"<small>CSHHL</small>":""}</td>`}).join("")}</tr>`).join("")}</tbody></table></div></div>`;
+  const mt=`<div class="opn nt full" style="grid-column:1/-1"><h4>Ma trận cá nhân và doanh nghiệp (từ 10% trở lên; ô đậm: đạt 25%, là CSHHL)</h4><div style="overflow-x:auto"><table class="m ox" style="min-width:520px"><thead><tr><th>Cá nhân</th>${out.map(o=>`<th class="${cx(o.c)}" style="text-align:right">${esc(o.c)}</th>`).join("")}</tr></thead><tbody>${rows.map(a=>`<tr><td class="t"><b>${esc(a.name)}</b></td>${out.map(o=>{const x=a.by[o.c];if(!x||x.t<=0)return'<td class="hc" style="color:var(--mute)">-</td>';const hit=o.bo.some(b=>b.key===x.key);return `<td class="hc ${cx(o.c)}"><i style="width:${Math.min(100,x.t)}%"></i><span style="${hit?"font-weight:700":"color:var(--mute)"}">${nf(x.t)}%</span>${hit?"<small>CSHHL"+((o.bo.find(b=>b.key===x.key)||{}).how==="nhóm"?" (nhóm)":"")+"</small>":""}</td>`}).join("")}</tr>`).join("")}</tbody></table></div></div>`;
   return `<details class="oad" open><summary>Dashboard CSHHL</summary><div class="od od3">${K}${chartA}${chartB}${mt.replace('style="grid-column:1/-1"','style="grid-column:span 2"')}</div></details>`;
 }
 
@@ -3695,7 +3704,7 @@ function hsGaps(){
 }
 function rBo(r,all){
   const{out,Q,gname}=boModel(),d=PD();
-  const nMiss=out.reduce((s,o)=>s+o.warn.filter(w=>w.k==="miss").length,0),nTc1=out.filter(o=>o.bo.length).length,nNo=out.filter(o=>!o.bo.length).length;
+  const nMiss=out.reduce((s,o)=>s+(o.skip?0:o.warn.filter(w=>w.k==="miss").length),0),nTc1=out.filter(o=>o.bo.length).length,nNo=out.filter(o=>!o.bo.length).length;
   $("pstats").innerHTML=st(out.length,"Doanh nghiệp được phân tích")+st(out.reduce((s,o)=>s+o.bo.length,0),"CSHHL xác định theo tiêu chí sở hữu 25%")+st(nNo,"Chưa có cá nhân đạt 25% (xét tiêu chí kiểm soát)",nNo?"":"")+st(nMiss,"CSHHL đạt ngưỡng nhưng chưa ghi nhận kê khai",nMiss?"late":"")+st(all.filter(x=>x.dk==="Đang thực hiện đăng ký").length,"Đang thực hiện kê khai, thông báo")+st(all.length,"Dòng đã ghi nhận");
   const law=`<details class="bo-law"><summary>Căn cứ và tiêu chí xác định CSHHL</summary><ul>${boLaw().map(t=>"<li>"+esc(t)+"</li>").join("")}</ul></details>`;
   const cards=out.map(o=>{
@@ -3709,7 +3718,7 @@ function rBo(r,all){
     else sttxt=`<span class="bo-st wr">Không ai đạt 25%: xét tiêu chí 2 (kiểm soát), hoặc tiêu chí 3</span>`;
     const mg=!o.bo.length&&o.mgr.length?`<div style="margin-top:6px;font-size:12.5px;color:var(--mute)">Gợi ý để xét tiêu chí 2, 3 (đang giữ chức vụ): ${[...new Set(o.mgr.map(p=>p.name+" ("+p.role+")"))].map(esc).join("; ")}</div>`:"";
     const wr=o.warn.map(w=>w.k==="diff"?`<div class="wn amb">⚠ <b>${esc(w.b.name)}</b>: tỷ lệ đã kê khai ${nf(w.tl)}% lệch với số tính từ sở hữu vốn ${nf(w.b.t)}%. Đối chiếu giấy xác nhận và cơ cấu cổ đông.</div>`:w.k==="miss"?`<div class="wn">⚠ <b>${esc(w.b.name)}</b> đạt ngưỡng 25% (${nf(w.b.t)}%) nhưng chưa có dòng kê khai trong mục này.</div>`:`<div class="wn amb">⚠ <b>${esc(w.x.name)}</b> đã ghi nhận theo tiêu chí sở hữu nhưng hiện không đạt 25%: rà soát để cập nhật.</div>`).join("");
-    return `<div class="bo-card ${cx(o.c)}"><h3>${chip(o.c)} <small style="font-weight:400;color:var(--mute)">${o.g&&o.g.asof?"số liệu chốt "+fmt(o.g.asof):""}</small> ${sttxt}${o.warn.some(w=>w.k==="miss")?` <span class="bo-st bd">⚠ ${o.warn.filter(w=>w.k==="miss").length} chưa kê khai</span>`:""}</h3><div class="bb"><div style="overflow-x:auto">${tb}</div>${mg}${wr}</div></div>`}).join("");
+    return `<div class="bo-card ${cx(o.c)}"><h3>${chip(o.c)} <small style="font-weight:400;color:var(--mute)">${o.g&&o.g.asof?"số liệu chốt "+fmt(o.g.asof):""}</small> ${sttxt}${o.skip?` <span class="bo-st wr">${esc(o.skip)}: không tính cảnh báo</span>`:o.warn.some(w=>w.k==="miss")?` <span class="bo-st bd">⚠ ${o.warn.filter(w=>w.k==="miss").length} chưa kê khai</span>`:""}</h3><div class="bb"><div style="overflow-x:auto">${tb}</div>${mg}${wr}</div></div>`}).join("");
   function gname0(k){return gname[k]||k}
   let reg="";
   if(!r.length)reg=`<div class="empty">Chưa ghi nhận danh sách CSHHL đã kê khai. Bấm "Ghi nhận kê khai" ở bảng phân tích trên hoặc "Thêm chủ sở hữu hưởng lợi".</div>`;
